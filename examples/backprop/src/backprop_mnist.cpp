@@ -9,21 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include "hnnet/activations/identity.h"
-#include "hnnet/activations/sigmoid.h"
-#include "hnnet/activations/relu.h"
-#include "hnnet/losses/mse.h"
-#include "hnnet/nets/dense/dense_forward_net.h"
-#include "hnnet/rules/backprop/backprop.h"
-#ifdef METAL
-#include "hnnet/nets/dense/update/metal/backend.h"
-#include "hnnet/rules/backprop/metal/backend.h"
-#include "hnnet/rules/backprop/metal/optimizers/momentum.h"
-#else
-#include "hnnet/nets/dense/update/omp/backend.h"
-#include "hnnet/rules/backprop/omp/backend.h"
-#include "hnnet/rules/backprop/omp/optimizers/momentum.h"
-#endif
+#include "hnnet/hnnet.h"
 
 // Constants
 constexpr size_t nb_training_samples{60'000};
