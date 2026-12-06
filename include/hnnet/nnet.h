@@ -105,7 +105,32 @@ namespace hnnet {
         public:
             // Constructor
             NNet(Topology topology) : _neurons(std::move(topology.neurons)), _connections(std::move(topology.connections)), _weights(_connections.size(), 0.0_real) {
-                init();
+                const auto neuron_count = std::ssize(_neurons);
+                for (const auto &[tx_index, rx_index] : _connections) {
+                    if ((tx_index < 0) or (tx_index >= neuron_count) or (rx_index < 0) or (rx_index >= neuron_count)) {
+                        throw std::out_of_range("NNet::NNet: connection index out-of-range!");
+                    }
+                }
+                if (has_duplicate_connection(_connections)) {
+                    throw std::invalid_argument("NNet::NNet: duplicate connection!");
+                }
+                for (const auto &[neuron_index, neuron] : _neurons | std::views::enumerate) {
+                    switch (neuron.type()) {
+                        case NeuronType::input:
+                            _input_neurons_indices.push_back(neuron_index);
+                            break;
+                        case NeuronType::output:
+                            _output_neurons_indices.push_back(neuron_index);
+                            break;
+                        case NeuronType::bias:
+                            _bias_neurons_indices.push_back(neuron_index);
+                            break;
+                        default:
+                            break;
+                    }
+                }
+                _partitions = make_partitions(_connections);
+                std::println("NNet::NNet: neuron(s): {}, connection(s): {}, partition(s): {}", _neurons.size(), _connections.size(), _partitions.size());
             }
             // Destructor
             virtual ~NNet() = default;
@@ -185,35 +210,6 @@ namespace hnnet {
                 return _partitions;
             }
         private:
-            // Initialize net
-            void init() {
-                const auto neuron_count = std::ssize(_neurons);
-                for (const auto &[tx_index, rx_index] : _connections) {
-                    if ((tx_index < 0) or (tx_index >= neuron_count) or (rx_index < 0) or (rx_index >= neuron_count)) {
-                        throw std::out_of_range("NNet::init: connection index out-of-range!");
-                    }
-                }
-                if (has_duplicate_connection(_connections)) {
-                    throw std::invalid_argument("NNet::init: duplicate connection!");
-                }
-                for (const auto &[neuron_index, neuron] : _neurons | std::views::enumerate) {
-                    switch (neuron.type()) {
-                        case NeuronType::input:
-                            _input_neurons_indices.push_back(neuron_index);
-                            break;
-                        case NeuronType::output:
-                            _output_neurons_indices.push_back(neuron_index);
-                            break;
-                        case NeuronType::bias:
-                            _bias_neurons_indices.push_back(neuron_index);
-                            break;
-                        default:
-                            break;
-                    }
-                }
-                _partitions = make_partitions(_connections);
-                std::println("NNet::init: neuron(s): {}, connection(s): {}, partition(s): {}", _neurons.size(), _connections.size(), _partitions.size());
-            }
             // Check for duplicate connections
             static bool has_duplicate_connection(const std::span<Connection> connections) {
                 std::unordered_map<IndexPair, index_t, IndexPairHash> hash_map;

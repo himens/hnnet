@@ -41,17 +41,6 @@ namespace hnnet::net {
         public:
             // Constructor
             DAGNet(Topology topology) : NNet(std::move(topology)) {
-                init();
-            }
-            // Destructor
-            virtual ~DAGNet() = default;
-            // Create a view of the net
-            View view() {
-                return View(*this);
-            }
-        private:
-            // Initialize net
-            void init() {
                 const auto connections = this->connections();
                 const auto neurons = this->neurons();
                 auto partitions = this->partitions();
@@ -83,7 +72,7 @@ namespace hnnet::net {
                     }
                 }
                 if (visited_count != std::ssize(neurons)) {
-                    throw std::runtime_error("DAGNet::init: net contains a cycle, topological order does not exist!");
+                    throw std::runtime_error("DAGNet::DAGNet: net contains a cycle, topological order does not exist!");
                 }
                 std::ranges::sort(partitions, [&] (const auto &lhs, const auto &rhs) { return topo_ranks[lhs.rx_index] < topo_ranks[rhs.rx_index]; });
                 // group partitions sharing the exact same (contiguous) tx range
@@ -134,7 +123,13 @@ namespace hnnet::net {
                         _partition_layer_indices[partition_index] = _layers.size() - 1;
                     }
                 }
-                std::println("DAGNet::init: layer(s): {}", _layers.size());
+                std::println("DAGNet::DAGNet: layer(s): {}", _layers.size());
+            }
+            // Destructor
+            virtual ~DAGNet() = default;
+            // Create a view of the net
+            View view() {
+                return View(*this);
             }
         private:
             // Data members
