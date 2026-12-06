@@ -68,16 +68,16 @@ namespace hnnet {
             class State {
                 public:
                     explicit State(const int_t neuron_count) : _signals(neuron_count, 0.0_real), _weighted_sums(neuron_count, 0.0_real) {}
-                    std::span<real_t> signals() {
-                        return _signals;
-                    }
                     std::span<const real_t> signals() const {
                         return _signals;
                     }
-                    std::span<real_t> weighted_sums() {
-                        return _weighted_sums;
+                    std::span<real_t> signals() {
+                        return _signals;
                     }
                     std::span<const real_t> weighted_sums() const {
+                        return _weighted_sums;
+                    }
+                    std::span<real_t> weighted_sums() {
                         return _weighted_sums;
                     }
                     void seed(const View &view, const DataType auto &input) {
@@ -198,11 +198,11 @@ namespace hnnet {
             std::span<const Partition> partitions() const {
                 return _partitions;
             }
-            std::span<const real_t> weights() const {
-                return _weights;
-            }
             std::span<Partition> partitions() {
                 return _partitions;
+            }
+            std::span<const real_t> weights() const {
+                return _weights;
             }
             // Find topological ranks of a validated topology with Kahn's algorithm
             static std::optional<std::vector<index_t>> find_topological_ranks(const Topology &topology) {
