@@ -41,10 +41,10 @@ namespace hnnet::net {
         public:
             // Constructor
             DAGNet(Topology topology) : NNet(std::move(topology)) {
-                const auto connections = this->connections();
+                const auto &connections = this->topology().connections;
                 auto partitions = this->partitions();
                 // topologically order partitions (Kahn's algorithm)
-                const auto topo_ranks = find_topological_ranks();
+                const auto topo_ranks = find_topological_ranks(this->topology());
                 if (not topo_ranks) {
                     throw std::runtime_error("DAGNet::DAGNet: net contains a cycle, topological order does not exist!");
                 }

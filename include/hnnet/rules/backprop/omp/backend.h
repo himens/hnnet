@@ -90,8 +90,8 @@ namespace hnnet::backprop::omp {
                                 const NNet::State &state,
                                 const LossType auto &loss) {
                     const auto target = _targets[input_index];
-                    const auto neurons = _view->neurons();
-                    const auto connections = _view->connections();
+                    const auto &neurons = _view->topology().neurons;
+                    const auto &connections = _view->topology().connections;
                     const auto partitions = _view->partitions();
                     const auto layers = _view->layers();
                     const auto partition_layer_indices = _view->partition_layer_indices();

@@ -29,7 +29,7 @@ namespace hnnet {
             class View {
                 public:
                     int_t neuron_count() const {
-                        return std::ssize(_net->_neurons);
+                        return std::ssize(_net->_topology.neurons);
                     }
                     int_t input_neuron_count() const {
                         return std::ssize(_net->_input_neurons_indices);
@@ -38,13 +38,11 @@ namespace hnnet {
                         return std::ssize(_net->_output_neurons_indices);
                     }
                     int_t connection_count() const {
-                        return std::ssize(_net->_connections);
+                        return std::ssize(_net->_topology.connections);
                     }
-                    std::span<const Neuron> neurons() const {
-                        return _net->_neurons;
-                    }
-                    std::span<const Connection> connections() const {
-                        return _net->_connections;
+                    // Get the network topology
+                    const Topology& topology() const {
+                        return _net->_topology;
                     }
                     std::span<const real_t> weights() const {
                         return _net->_weights;
@@ -83,7 +81,7 @@ namespace hnnet {
                         return _weighted_sums;
                     }
                     void seed(const View &view, const DataType auto &input) {
-                        const auto neurons = view.neurons();
+                        const auto &neurons = view.topology().neurons;
                         if ((input.size() != view.input_neurons_indices().size()) or 
                             (_signals.size() != neurons.size()) or 
                             (_weighted_sums.size() != neurons.size())) {
@@ -104,17 +102,17 @@ namespace hnnet {
             };
         public:
             // Constructor
-            NNet(Topology topology) : _neurons(std::move(topology.neurons)), _connections(std::move(topology.connections)), _weights(_connections.size(), 0.0_real) {
-                const auto neuron_count = std::ssize(_neurons);
-                for (const auto &[tx_index, rx_index] : _connections) {
+            NNet(Topology topology) : _topology(std::move(topology)), _weights(_topology.connections.size(), 0.0_real) {
+                const auto neuron_count = std::ssize(_topology.neurons);
+                for (const auto &[tx_index, rx_index] : _topology.connections) {
                     if ((tx_index < 0) or (tx_index >= neuron_count) or (rx_index < 0) or (rx_index >= neuron_count)) {
                         throw std::out_of_range("NNet::NNet: connection index out-of-range!");
                     }
                 }
-                if (has_duplicate_connection(_connections)) {
+                if (has_duplicate_connection(_topology.connections)) {
                     throw std::invalid_argument("NNet::NNet: duplicate connection!");
                 }
-                for (const auto &[neuron_index, neuron] : _neurons | std::views::enumerate) {
+                for (const auto &[neuron_index, neuron] : _topology.neurons | std::views::enumerate) {
                     switch (neuron.type()) {
                         case NeuronType::input:
                             _input_neurons_indices.push_back(neuron_index);
@@ -129,8 +127,8 @@ namespace hnnet {
                             break;
                     }
                 }
-                _partitions = make_partitions(_connections);
-                std::println("NNet::NNet: neuron(s): {}, connection(s): {}, partition(s): {}", _neurons.size(), _connections.size(), _partitions.size());
+                _partitions = make_partitions(_topology.connections);
+                std::println("NNet::NNet: neuron(s): {}, connection(s): {}, partition(s): {}", _topology.neurons.size(), _topology.connections.size(), _partitions.size());
             }
             // Destructor
             virtual ~NNet() = default;
@@ -193,14 +191,12 @@ namespace hnnet {
                 }
             };
             // Getters
-            std::span<const Neuron> neurons() const {
-                return _neurons;
+            // Get the validated topology
+            const Topology& topology() const {
+                return _topology;
             }
             std::span<const Partition> partitions() const {
                 return _partitions;
-            }
-            std::span<const Connection> connections() const {
-                return _connections;
             }
             std::span<const real_t> weights() const {
                 return _weights;
@@ -208,24 +204,22 @@ namespace hnnet {
             std::span<Partition> partitions() {
                 return _partitions;
             }
-            // Find topological ranks with Kahn's algorithm
-            std::optional<std::vector<index_t>> find_topological_ranks() const {
-                std::vector<std::vector<index_t>> rx_indices(_neurons.size());
-                for (const auto &[tx_index, rx_index] : _connections) {
+            // Find topological ranks of a validated topology with Kahn's algorithm
+            static std::optional<std::vector<index_t>> find_topological_ranks(const Topology &topology) {
+                std::vector<std::vector<index_t>> rx_indices(topology.neurons.size());
+                std::vector<int_t> visits_left(topology.neurons.size(), 0);
+                for (const auto &[tx_index, rx_index] : topology.connections) {
                     rx_indices[tx_index].push_back(rx_index);
-                }
-                std::vector<int_t> visits_left(_neurons.size(), 0);
-                for (const auto &[rx_index, connection_begin, connection_end] : _partitions) {
-                    visits_left[rx_index] = connection_end - connection_begin;
+                    ++visits_left[rx_index];
                 }
                 std::vector<index_t> visited_indices;
-                for (auto neuron_index{0}; neuron_index < std::ssize(_neurons); ++neuron_index) {
+                for (auto neuron_index{0}; neuron_index < std::ssize(topology.neurons); ++neuron_index) {
                     if (visits_left[neuron_index] == 0) {
                         visited_indices.push_back(neuron_index);
                     }
                 }
                 int_t visited_count{0};
-                std::vector<index_t> topo_ranks(_neurons.size(), 0);
+                std::vector<index_t> topo_ranks(topology.neurons.size(), 0);
                 while (not visited_indices.empty()) {
                     const auto visited_index = visited_indices.back();
                     visited_indices.pop_back();
@@ -236,7 +230,7 @@ namespace hnnet {
                         }
                     }
                 }
-                if (visited_count != std::ssize(_neurons)) {
+                if (visited_count != std::ssize(topology.neurons)) {
                     return std::nullopt;
                 }
                 return topo_ranks;
@@ -272,8 +266,7 @@ namespace hnnet {
         private:
             // Data members
             bool _trained{false};
-            std::vector<Neuron> _neurons{};
-            std::vector<Connection> _connections{};
+            Topology _topology{};
             std::vector<real_t> _weights{};
             std::vector<Partition> _partitions{};
             std::vector<index_t> _input_neurons_indices{};

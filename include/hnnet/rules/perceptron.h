@@ -62,10 +62,10 @@ namespace hnnet::rule {
             void update_state(NNet::State &state, const DataType auto &input) const {
                 std::ranges::fill(state.weighted_sums(), 0.0_real);
                 state.seed(*_view, input);
-                const auto neurons = _view->neurons();
+                const auto &neurons = _view->topology().neurons;
                 auto signals = state.signals();
                 auto weighted_sums = state.weighted_sums();
-                for (const auto &[connection_index, connection] : _view->connections() | std::views::enumerate) {
+                for (const auto &[connection_index, connection] : _view->topology().connections | std::views::enumerate) {
                     weighted_sums[connection.rx_index] += _weights[connection_index] * signals[connection.tx_index];
                 }
                 for (const auto &output_neuron_index : _view->output_neurons_indices()) {
@@ -82,7 +82,7 @@ namespace hnnet::rule {
                     if (std::abs(target - signal) < 1e-6_real) {
                         continue;  // No update needed if the error is negligible
                     }
-                    for (const auto &[connection_index, connection] : _view->connections() | std::views::enumerate) {
+                    for (const auto &[connection_index, connection] : _view->topology().connections | std::views::enumerate) {
                         if (connection.rx_index == output_neuron_index) {
                             _weights[connection_index] += _learning_rate * target * signals[connection.tx_index];
                         }

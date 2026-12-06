@@ -57,7 +57,7 @@ namespace hnnet::backprop::metal {
                                                     detail::checked_count(layer.weight_offset)}});
                         }
                         std::vector<activation::GpuActivation> activations;
-                        const auto neurons = view.neurons();
+                        const auto &neurons = view.topology().neurons;
                         for (std::uint32_t neuron = 0; neuron < neuron_count; ++neuron) {
                             activations.push_back(activation::to_gpu(neurons[neuron].activation()));
                         }

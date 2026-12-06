@@ -207,9 +207,9 @@ Inference takes a dataset and an update backend, for example `net.infer(inputs, 
 
 ### Views
 
-`NNet::View` exposes read-only spans of neurons, connections, weights, partitions,
-and input/output/bias neuron indices. Learning rules and backends work on their
-own copy of the weights and hand the result back through `apply(weights)`.
+`NNet::View` exposes the topology by const reference and read-only spans of weights,
+partitions, and input/output/bias neuron indices. Learning rules and backends work
+on their own copy of the weights and hand the result back through `apply(weights)`.
 `DAGNet::View` additionally exposes:
 
 - `layers()`: read-only `DAGNet::Layer` descriptors in topological order;

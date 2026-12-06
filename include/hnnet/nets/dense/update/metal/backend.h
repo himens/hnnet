@@ -68,7 +68,7 @@ namespace hnnet::dense::update::metal {
                 }
                 _input_positions = _context.upload(input_positions);
                 std::vector<activation::GpuActivation> activations;
-                for (const auto &neuron : view.neurons()) {
+                for (const auto &neuron : view.topology().neurons) {
                     activations.push_back(activation::to_gpu(neuron.activation()));
                 }
                 _owned_activations = _context.upload(activations);

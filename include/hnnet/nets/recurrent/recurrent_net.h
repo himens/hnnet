@@ -18,7 +18,7 @@ namespace hnnet::net {
             };
             // Constructor
             explicit RecurrentNet(Topology topology) : NNet(std::move(topology)) {
-                if (find_topological_ranks()) {
+                if (find_topological_ranks(this->topology())) {
                     throw std::invalid_argument("RecurrentNet::RecurrentNet: net must contain a cycle!");
                 }
             }
