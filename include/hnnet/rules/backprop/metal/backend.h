@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <initializer_list>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -34,8 +35,11 @@ namespace hnnet::backprop::metal {
                     _update_kernel_directory = std::move(directory);
                 }
                 // Initialize the backend
-                void init(net::DenseForwardNet::View view) {
+                void init(net::DenseForwardNet::View view, std::span<const real_t> initial_weights) {
                     @autoreleasepool {
+                        if (std::ssize(initial_weights) != std::ssize(view.weights())) {
+                            throw std::invalid_argument("Metal: weight count must match the network");
+                        }
                         _scratch_capacity = 0;
                         _prepared_batch_size = 0;
                         const auto neuron_count = detail::checked_count(view.neuron_count());
@@ -67,10 +71,9 @@ namespace hnnet::backprop::metal {
                         _update_backend.init(view, _context);
                         _activations = _context.upload(activations);
                         _weights = _context.buffer(std::size_t{connection_count} * sizeof(float));
-                        const auto weights = view.weights();
                         auto device_weights = static_cast<float *>([_weights contents]);
-                        for (std::size_t edge = 0; edge < weights.size(); ++edge) {
-                            device_weights[edge] = detail::to_float(weights[edge]);
+                        for (std::size_t edge = 0; edge < initial_weights.size(); ++edge) {
+                            device_weights[edge] = detail::to_float(initial_weights[edge]);
                         }
                         _gradient = _context.buffer(std::size_t{connection_count} * sizeof(float));
                         _loss_pipeline = _context.pipeline("hnnet_loss");

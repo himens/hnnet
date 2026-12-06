@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <optional>
 #include <print>
 #include <ranges>
 #include <span>
@@ -11,7 +12,6 @@
 #include "hnnet/topology.h"
 #include "hnnet/learning_rule_type.h"
 #include "hnnet/update_backend_type.h"
-#include "utils/random.h"
 #include "utils/timer.h"
 
 namespace hnnet {
@@ -153,7 +153,6 @@ namespace hnnet {
                     std::println("NNet::train: Training net with {} samples...   ", std::ranges::size(data.inputs));
                     std::println("NNet::train: ==================================");
                     timer.start();
-                    self._weights = utils::random::generate<real_t>(self._weights.size(), -0.1_real, +0.1_real);
                     rule.init(view, data);
                     while (not self._trained and (epoch <= max_epochs)) {
                         self._trained = rule.learn();
@@ -208,6 +207,39 @@ namespace hnnet {
             }
             std::span<Partition> partitions() {
                 return _partitions;
+            }
+            // Find topological ranks with Kahn's algorithm
+            std::optional<std::vector<index_t>> find_topological_ranks() const {
+                std::vector<std::vector<index_t>> rx_indices(_neurons.size());
+                for (const auto &[tx_index, rx_index] : _connections) {
+                    rx_indices[tx_index].push_back(rx_index);
+                }
+                std::vector<int_t> visits_left(_neurons.size(), 0);
+                for (const auto &[rx_index, connection_begin, connection_end] : _partitions) {
+                    visits_left[rx_index] = connection_end - connection_begin;
+                }
+                std::vector<index_t> visited_indices;
+                for (auto neuron_index{0}; neuron_index < std::ssize(_neurons); ++neuron_index) {
+                    if (visits_left[neuron_index] == 0) {
+                        visited_indices.push_back(neuron_index);
+                    }
+                }
+                int_t visited_count{0};
+                std::vector<index_t> topo_ranks(_neurons.size(), 0);
+                while (not visited_indices.empty()) {
+                    const auto visited_index = visited_indices.back();
+                    visited_indices.pop_back();
+                    topo_ranks[visited_index] = visited_count++;
+                    for (const auto &rx_index : rx_indices[visited_index]) {
+                        if (--visits_left[rx_index] == 0) {
+                            visited_indices.push_back(rx_index);
+                        }
+                    }
+                }
+                if (visited_count != std::ssize(_neurons)) {
+                    return std::nullopt;
+                }
+                return topo_ranks;
             }
         private:
             // Check for duplicate connections

@@ -4,6 +4,7 @@
 #include <optional>
 #include <ranges>
 #include <span>
+#include <stdexcept>
 #include <vector>
 #include <omp.h>
 #include "optimizer_type.h"
@@ -23,12 +24,14 @@ namespace hnnet::backprop::omp {
                     requires std::constructible_from<Optimizer, Args...>
                     explicit Backend(Args&&... args) : _optimizer(std::forward<Args>(args)...) {}
                 // Initialize the backend
-                void init(net::DAGNet::View &view) {
+                void init(net::DAGNet::View &view, std::span<const real_t> initial_weights) {
+                    if (std::ssize(initial_weights) != std::ssize(view.weights())) {
+                        throw std::invalid_argument("Backend::init: weight count must match the network");
+                    }
                     const auto max_threads = omp_get_max_threads();
                     const auto neuron_count = view.neuron_count();
                     const auto connection_count = view.connection_count();
-                    const auto weights = view.weights();
-                    _weights.assign(weights.begin(), weights.end());            
+                    _weights.assign(initial_weights.begin(), initial_weights.end());
                     _deltas.assign(max_threads, std::vector<real_t>(neuron_count, 0.0_real));
                     _gradients.assign(max_threads, std::vector<real_t>(connection_count, 0.0_real));
                     _batch_gradient.assign(connection_count, 0.0_real);

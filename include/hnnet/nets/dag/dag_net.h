@@ -42,39 +42,13 @@ namespace hnnet::net {
             // Constructor
             DAGNet(Topology topology) : NNet(std::move(topology)) {
                 const auto connections = this->connections();
-                const auto neurons = this->neurons();
                 auto partitions = this->partitions();
                 // topologically order partitions (Kahn's algorithm)
-                std::vector<std::vector<index_t>> rx_indices(neurons.size());
-                for (const auto &[tx_index, rx_index] : connections) {
-                    rx_indices[tx_index].push_back(rx_index);
-                }
-                std::vector<int_t> visits_left(neurons.size(), 0);
-                for (const auto &[rx_index, connection_begin, connection_end] : partitions) {
-                    visits_left[rx_index] = connection_end - connection_begin;
-                }
-                std::vector<index_t> visited_indices;
-                for (auto neuron_index{0}; neuron_index < std::ssize(neurons); ++neuron_index) {
-                    if (visits_left[neuron_index] == 0) {
-                        visited_indices.push_back(neuron_index);
-                    }
-                }
-                int_t visited_count{0};
-                std::vector<int_t> topo_ranks(neurons.size(), 0);
-                while (not visited_indices.empty()) {
-                    const auto visited_index = visited_indices.back();
-                    visited_indices.pop_back();
-                    topo_ranks[visited_index] = visited_count++;
-                    for (const auto &rx_index : rx_indices[visited_index]) {
-                        if (--visits_left[rx_index] == 0) {
-                            visited_indices.push_back(rx_index);
-                        }
-                    }
-                }
-                if (visited_count != std::ssize(neurons)) {
+                const auto topo_ranks = find_topological_ranks();
+                if (not topo_ranks) {
                     throw std::runtime_error("DAGNet::DAGNet: net contains a cycle, topological order does not exist!");
                 }
-                std::ranges::sort(partitions, [&] (const auto &lhs, const auto &rhs) { return topo_ranks[lhs.rx_index] < topo_ranks[rhs.rx_index]; });
+                std::ranges::sort(partitions, [&] (const auto &lhs, const auto &rhs) { return (*topo_ranks)[lhs.rx_index] < (*topo_ranks)[rhs.rx_index]; });
                 // group partitions sharing the exact same (contiguous) tx range
                 _partition_layer_indices.assign(std::ssize(partitions), Layer::no_layer);
                 std::vector<std::vector<index_t>> groups;

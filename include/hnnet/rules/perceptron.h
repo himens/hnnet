@@ -11,6 +11,7 @@
 #include <vector>
 #include "hnnet/nnet.h"
 #include "hnnet/losses/mse.h"
+#include "utils/random.h"
 
 namespace hnnet::rule {
     ////////////////
@@ -27,8 +28,7 @@ namespace hnnet::rule {
             }
             // Initialize the perceptron rule
             void init(NNet::View view, const TrainingDataType auto &data) {
-                const auto weights = view.weights();
-                _weights.assign(weights.begin(), weights.end());
+                _weights = utils::random::generate<real_t>(view.connection_count(), -0.1_real, +0.1_real);
                 _inputs.clear();
                 for (const auto &input : data.inputs) {
                     _inputs.emplace_back(input);

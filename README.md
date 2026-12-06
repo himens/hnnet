@@ -5,6 +5,7 @@ hNNet is a small C++26 framework for building neural networks. Its core separate
 - `Topology` assembles neurons and connections before network construction
 - `NNet` acquires those data, validates connections, and prepares weights, partitions, and input/output/bias metadata; `DAGNet` adds cycle validation, topologically ordered partitions, and dense-layer detection
 - `DenseForwardNet` builds fully connected feed-forward networks from a sequence of layer descriptions
+- `RecurrentNet` accepts topologies with at least one directed cycle
 - update backends such as `dag::update::omp::Backend` and `dense::update::omp::Backend` propagate signals through a network view
 - learning rules such as `rule::Perceptron` and `rule::Backprop` plug into `train(...)`
 
@@ -136,7 +137,7 @@ cmake --build build --target hnnet-backprop-gate
     - `hnnet/nnet.h`: base network storage, `NNet::View`, `NNet::State`, training loop, and inference API
     - `hnnet/activations/`, `hnnet/losses/`: built-in activation and loss implementations; GPU activation union and host conversion
     - `hnnet/rules/`: learning rules; backpropagation backends and optimizers are under `rules/backprop/`
-    - `hnnet/nets/dag/`, `hnnet/nets/dense/`: `DAGNet` and `DenseForwardNet`, each with its update backends under `update/`
+    - `hnnet/nets/dag/`, `hnnet/nets/dense/`, `hnnet/nets/recurrent/`: network types; DAG and dense update backends are under `update/`
 - `examples/`: example implementations built on top of the generic framework
 - `data/`: datasets used by the examples
 - `scripts/`: helper scripts for generating or processing data
@@ -170,6 +171,7 @@ The constructor takes ownership of the vectors. `NNet` validates connection
 endpoints and duplicates, sorts connections by receiver/transmitter, builds
 partitions, and identifies input, output, and bias neurons. `DAGNet` rejects
 cycles and orders the partitions topologically during its own construction.
+`RecurrentNet` requires at least one directed cycle; self-connections count as cycles.
 There is no user-facing finalization step, and constructed networks do not
 expose neuron or connection construction helpers.
 
@@ -190,13 +192,18 @@ Input and output samples are contiguous ranges of `real_t`; datasets are contigu
 
 Inference takes a dataset and an update backend, for example `net.infer(inputs, dense::update::omp::Backend{})`, and returns one output vector per input sample.
 
-3. `LearningRule`
+3. `RecurrentNet`
+    - accepts a `Topology` with at least one directed cycle and exposes a `RecurrentNet::View`
+    - does not impose symmetric connections or weights; those are requirements of specific models
+    - does not yet provide a recurrent update backend or learning rule
+
+4. `LearningRule`
     - implements `init(view, data)`, `learn()` (one epoch; returns `true` when training has converged), and `apply(weights)`, and is passed to `net.train(TrainingData{inputs, targets}, rule)`
     - allows learning strategies to change independently of the network representation
 
 `rule::Perceptron` takes a learning rate. It works on any `NNet::View`, runs its own forward pass over the connections without an update backend, and is meant for single-layer networks.
 
-`rule::Backprop<Backend, Loss>` takes `(backend, loss, batch_size)`. The rule owns the backend by value and requires the generic `hnnet::BackendType` contract plus `backprop::BackendType`, which adds the backpropagation operation.
+`rule::Backprop<Backend, Loss>` takes `(backend, loss, batch_size)`. The rule owns the backend by value and requires the generic `hnnet::BackendType` contract plus `backprop::BackendType`, which adds the backpropagation operation. `Perceptron` and `Backprop` initialize their own weights uniformly in `[-0.1, 0.1]`; Backprop passes the initial weights separately to its backend's `init(view, initial_weights)`.
 
 ### Views
 

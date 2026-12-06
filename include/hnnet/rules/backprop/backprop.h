@@ -1,11 +1,13 @@
 #pragma once
 #include <algorithm>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include "backend_type.h"
 #include "hnnet/nnet.h"
 #include "utils/math.h"
+#include "utils/random.h"
 
 namespace hnnet::rule {
     ////////////////////
@@ -37,7 +39,9 @@ namespace hnnet::rule {
                                 throw std::invalid_argument("Backprop::init: input or target size does not match the network");
                             }
                         }
-                        _backend.init(view);
+                        const auto initial_weights = utils::random::generate<real_t>(view.connection_count(), -0.1_real, +0.1_real);
+                        std::span<const real_t> initial_weights_view{initial_weights};
+                        _backend.init(view, initial_weights_view);
                         _backend.to_device(data);
                     }
                 // Learn from a whole epoch of training samples
