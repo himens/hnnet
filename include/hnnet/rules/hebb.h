@@ -21,9 +21,6 @@ namespace hnnet::rule {
         public:
             // Set the encoding of input and target patterns
             void set_encoding_type(const hebb::EncodingType encoding) {
-                if (encoding != hebb::EncodingType::bipolar and encoding != hebb::EncodingType::binary) {
-                    throw std::invalid_argument("Hebb::set_encoding_type: invalid encoding");
-                }
                 _encoding = encoding;
             }
             // Initialize the Hebbian rule
@@ -56,9 +53,7 @@ namespace hnnet::rule {
                 for (const auto &[input_index, input_neuron_index] : _view->input_neurons_indices() | std::views::enumerate) {
                     for (const auto &[target_index, output_neuron_index] : _view->output_neurons_indices() | std::views::enumerate) {
                         const auto key = std::pair{output_neuron_index, input_neuron_index};
-                        const auto connection = std::ranges::lower_bound(connections, key, {}, [] (const Connection &value) {
-                            return std::pair{value.rx_index, value.tx_index};
-                        });
+                        const auto connection = std::ranges::lower_bound(connections, key, {}, [] (const Connection &value) { return std::pair{value.rx_index, value.tx_index}; });
                         if ((connection == connections.end()) or (connection->rx_index != output_neuron_index) or (connection->tx_index != input_neuron_index)) {
                             continue;
                         }
