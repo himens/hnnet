@@ -41,7 +41,7 @@ namespace hnnet {
             class View {
                 public:
                     int_t neuron_count() const {
-                        return _net->_definition.topology.neuron_count;
+                        return _net->_definition.topology.neuron_count();
                     }
                     int_t input_neuron_count() const {
                         return std::ssize(_net->_definition.neuron_indices.inputs);
@@ -50,7 +50,7 @@ namespace hnnet {
                         return std::ssize(_net->_definition.neuron_indices.outputs);
                     }
                     int_t connection_count() const {
-                        return std::ssize(_net->_definition.topology.connections);
+                        return std::ssize(_net->_definition.topology.connections());
                     }
                     const NetDefinition& definition() const {
                         return _net->_definition;
@@ -111,18 +111,10 @@ namespace hnnet {
             };
         public:
             // Constructor
-            NNet(NetDefinition definition) : _definition(std::move(definition)), _weights(_definition.topology.connections.size(), 0.0_real) {
-                const auto neuron_count = _definition.topology.neuron_count;
-                if ((neuron_count < 0) or (std::ssize(_definition.activations) != neuron_count)) {
+            NNet(NetDefinition definition) : _definition(std::move(definition)), _weights(_definition.topology.connections().size(), 0.0_real) {
+                const auto neuron_count = _definition.topology.neuron_count();
+                if (std::ssize(_definition.activations) != neuron_count) {
                     throw std::invalid_argument("NNet::NNet: activation count must match neuron count!");
-                }
-                for (const auto &[tx_index, rx_index] : _definition.topology.connections) {
-                    if ((tx_index < 0) or (tx_index >= neuron_count) or (rx_index < 0) or (rx_index >= neuron_count)) {
-                        throw std::out_of_range("NNet::NNet: connection index out-of-range!");
-                    }
-                }
-                if (has_duplicate_connection(_definition.topology.connections)) {
-                    throw std::invalid_argument("NNet::NNet: duplicate connection!");
                 }
                 for (const auto list : {std::span<const index_t>{_definition.neuron_indices.inputs},
                                         std::span<const index_t>{_definition.neuron_indices.outputs},
@@ -142,8 +134,9 @@ namespace hnnet {
                         throw std::invalid_argument("NNet::NNet: bias cannot be input or output!");
                     }
                 }
-                _partitions = make_partitions(_definition.topology.connections);
-                std::println("NNet::NNet: neuron(s): {}, connection(s): {}, partition(s): {}", neuron_count, _definition.topology.connections.size(), _partitions.size());
+                _definition.topology.sort_connections();
+                _partitions = make_partitions(_definition.topology.connections());
+                std::println("NNet::NNet: neuron(s): {}, connection(s): {}, partition(s): {}", neuron_count, _definition.topology.connections().size(), _partitions.size());
             }
             // Destructor
             virtual ~NNet() = default;
@@ -198,13 +191,6 @@ namespace hnnet {
                     return outputs;
                 }
         protected: 
-            // Data types
-            using IndexPair = std::pair<index_t, index_t>;
-            struct IndexPairHash {
-                int_t operator()(const IndexPair &pair) const {
-                    return std::hash<index_t>{}(pair.first) ^ (std::hash<index_t>{}(pair.second) << 1);
-                }
-            };
             // Getters
             const NetDefinition& definition() const {
                 return _definition;
@@ -220,20 +206,20 @@ namespace hnnet {
             }
             // Find topological ranks of a validated topology with Kahn's algorithm
             static std::optional<std::vector<index_t>> find_topological_ranks(const Topology &topology) {
-                std::vector<std::vector<index_t>> rx_indices(topology.neuron_count);
-                std::vector<int_t> visits_left(topology.neuron_count, 0);
-                for (const auto &[tx_index, rx_index] : topology.connections) {
+                std::vector<std::vector<index_t>> rx_indices(topology.neuron_count());
+                std::vector<int_t> visits_left(topology.neuron_count(), 0);
+                for (const auto &[tx_index, rx_index] : topology.connections()) {
                     rx_indices[tx_index].push_back(rx_index);
                     ++visits_left[rx_index];
                 }
                 std::vector<index_t> visited_indices;
-                for (index_t neuron_index{0}; neuron_index < topology.neuron_count; ++neuron_index) {
+                for (index_t neuron_index{0}; neuron_index < topology.neuron_count(); ++neuron_index) {
                     if (visits_left[neuron_index] == 0) {
                         visited_indices.push_back(neuron_index);
                     }
                 }
                 int_t visited_count{0};
-                std::vector<index_t> topo_ranks(topology.neuron_count, 0);
+                std::vector<index_t> topo_ranks(topology.neuron_count(), 0);
                 while (not visited_indices.empty()) {
                     const auto visited_index = visited_indices.back();
                     visited_indices.pop_back();
@@ -244,7 +230,7 @@ namespace hnnet {
                         }
                     }
                 }
-                if (visited_count != topology.neuron_count) {
+                if (visited_count != topology.neuron_count()) {
                     return std::nullopt;
                 }
                 return topo_ranks;
@@ -260,20 +246,8 @@ namespace hnnet {
                 }
                 return false;
             }
-            // Check for duplicate connections
-            static bool has_duplicate_connection(const std::span<Connection> connections) {
-                std::unordered_map<IndexPair, index_t, IndexPairHash> hash_map;
-                for (const auto &[connection_index, connection] : connections | std::views::enumerate) {
-                    const auto [_, inserted] = hash_map.try_emplace(std::pair{connection.rx_index, connection.tx_index}, connection_index);
-                    if (not inserted) {
-                        return true;
-                    }
-                }
-                return false;
-            }
             // Group connections sharing the same rx into partitions
-            static std::vector<Partition> make_partitions(const std::span<Connection> connections) {
-                std::ranges::sort(connections, [] (const auto &lhs, const auto &rhs) { return std::tie(lhs.rx_index, lhs.tx_index) < std::tie(rhs.rx_index, rhs.tx_index); });
+            static std::vector<Partition> make_partitions(const std::span<const Connection> connections) {
                 std::vector<Partition> partitions;
                 index_t connection_begin{0};
                 while (connection_begin < std::ssize(connections)) {

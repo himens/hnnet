@@ -91,7 +91,7 @@ namespace hnnet::backprop::omp {
                                 const LossType auto &loss) {
                     const auto target = _targets[input_index];
                     const auto &activations = _view->definition().activations;
-                    const auto &connections = _view->definition().topology.connections;
+                    const auto connections = _view->definition().topology.connections();
                     const auto partitions = _view->partitions();
                     const auto layers = _view->layers();
                     const auto partition_layer_indices = _view->partition_layer_indices();

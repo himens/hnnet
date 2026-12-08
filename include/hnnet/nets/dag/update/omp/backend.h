@@ -100,7 +100,7 @@ namespace hnnet::dag::update::omp {
             // Propagate signals through one sparse partition
             void update_partition(NNet::State &state, const NNet::Partition &partition, std::span<const real_t> weights) const {
                 real_t weighted_sum{0.0_real};
-                const auto &connections = _view->definition().topology.connections;
+                const auto connections = _view->definition().topology.connections();
                 const auto &activations = _view->definition().activations;
                 auto signals = state.signals();
                 auto weighted_sums = state.weighted_sums();

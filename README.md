@@ -147,9 +147,10 @@ cmake --build build --target hnnet-backprop-gate
 
 ### Topology and construction
 
-`Topology` owns a neuron count and a `connections` vector and provides
+`Topology` owns a neuron count and its connections and provides read-only access plus
 `new_neurons()`, `connect()` (Cartesian product), and `zip_connect()` (pairwise).
-It is a mutable description, not an executable or necessarily acyclic network.
+It validates connection indices and rejects duplicates during insertion. It is a
+mutable description, not an executable or necessarily acyclic network.
 
 ```cpp
 #include <utility>
@@ -173,7 +174,7 @@ hnnet::net::DAGNet net{std::move(definition)};
 ```
 
 The constructor takes ownership of the definition. `NNet` validates the activation
-count, connection endpoints and duplicates, as well as neuron indices and their roles, sorts
+count and neuron indices and their roles, sorts
 connections by receiver/transmitter, and builds partitions. Input and output
 indices may overlap; bias indices must be disjoint from both. Indices within
 each list must be unique and in range, and their order determines sample order.
