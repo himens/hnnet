@@ -9,9 +9,9 @@ hNNet is a small C++26 framework for building neural networks. Its core separate
 - update backends such as `dag::update::omp::Backend` and `dense::update::omp::Backend` propagate signals through a network view
 - learning rules such as `rule::Perceptron` and `rule::Backprop` plug into `train(...)`
 
-`Neuron` is a concrete type with an activation function. Input, output, and bias roles are specified separately by the network definition. The built-in learning rules are examples of strategies that operate on the network without making the neuron type depend on a particular learning algorithm.
+`Topology` describes the number of neurons and their connections. The network definition separately specifies each neuron's activation and its input, output, or bias roles.
 
-Each neuron stores a type-erased `Activation`: a copyable object providing
+Each neuron has a type-erased `Activation`: a copyable object providing
 `operator()(real_t)` and `derivative(real_t)`. The core does not depend on the
 concrete activation types, and neurons can use different activations.
 Built-in activation structs share their formulas between CPU and Metal.
@@ -131,7 +131,7 @@ cmake --build build --target hnnet-backprop-gate
 
 - `include/`: library headers
     - `hnnet/types.h`: numeric aliases, range concepts for data and datasets, and `TrainingData`
-    - `hnnet/activation.h`, `hnnet/neuron.h`: type-erased activation and neuron definition
+    - `hnnet/activation.h`: type-erased activation definition
     - `hnnet/topology.h`: `Connection`, the mutable `Topology` container, and neuron/connection construction helpers
     - `hnnet/loss_type.h`, `hnnet/learning_rule_type.h`, `hnnet/backend_type.h`, `hnnet/update_backend_type.h`: concepts used by losses, learning rules, and backends
     - `hnnet/nnet.h`: base network storage, `NNet::View`, `NNet::State`, training loop, and inference API
@@ -147,9 +147,10 @@ cmake --build build --target hnnet-backprop-gate
 
 ### Topology and construction
 
-`Topology` owns public `neurons` and `connections` vectors and provides
+`Topology` owns a neuron count and its connections and provides read-only access plus
 `new_neurons()`, `connect()` (Cartesian product), and `zip_connect()` (pairwise).
-It is a mutable description, not an executable or necessarily acyclic network.
+It validates connection indices and rejects duplicates during insertion. It is a
+mutable description, not an executable or necessarily acyclic network.
 
 ```cpp
 #include <utility>
@@ -158,19 +159,22 @@ It is a mutable description, not an executable or necessarily acyclic network.
 #include "hnnet/topology.h"
 
 hnnet::Topology topology;
-auto inputs = topology.new_neurons(2, hnnet::activation::Identity{});
-auto outputs = topology.new_neurons(1, hnnet::activation::Identity{});
+auto inputs = topology.new_neurons(2);
+auto outputs = topology.new_neurons(1);
 topology.connect(inputs, outputs);
 
 hnnet::NNet::NetDefinition definition{
     .topology = std::move(topology),
+    .activations = {hnnet::Activation{hnnet::activation::Identity{}},
+                    hnnet::Activation{hnnet::activation::Identity{}},
+                    hnnet::Activation{hnnet::activation::Identity{}}},
     .neuron_indices = {.inputs = std::move(inputs), .outputs = std::move(outputs)}
 };
 hnnet::net::DAGNet net{std::move(definition)};
 ```
 
-The constructor takes ownership of the definition. `NNet` validates connection
-endpoints and duplicates, as well as neuron indices and their roles, sorts
+The constructor takes ownership of the definition. `NNet` validates the activation
+count and neuron indices and their roles, sorts
 connections by receiver/transmitter, and builds partitions. Input and output
 indices may overlap; bias indices must be disjoint from both. Indices within
 each list must be unique and in range, and their order determines sample order.

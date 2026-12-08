@@ -100,8 +100,8 @@ namespace hnnet::dag::update::omp {
             // Propagate signals through one sparse partition
             void update_partition(NNet::State &state, const NNet::Partition &partition, std::span<const real_t> weights) const {
                 real_t weighted_sum{0.0_real};
-                const auto &connections = _view->definition().topology.connections;
-                const auto &neurons = _view->definition().topology.neurons;
+                const auto connections = _view->definition().topology.connections();
+                const auto &activations = _view->definition().activations;
                 auto signals = state.signals();
                 auto weighted_sums = state.weighted_sums();
                 auto connection_index = partition.connection_begin;
@@ -117,11 +117,11 @@ namespace hnnet::dag::update::omp {
                     weighted_sum += weights[connection_index] * signals[connections[connection_index].tx_index];
                 }
                 weighted_sums[partition.rx_index] = weighted_sum;
-                signals[partition.rx_index] = neurons[partition.rx_index].activate(weighted_sum);
+                signals[partition.rx_index] = activations[partition.rx_index](weighted_sum);
             }
             // Propagate signals through one dense layer
             void update_layer(NNet::State &state, const net::DAGNet::Layer &layer, std::span<const real_t> weights) const {
-                const auto &neurons = _view->definition().topology.neurons;
+                const auto &activations = _view->definition().activations;
                 auto signals = state.signals();
                 auto weighted_sums = state.weighted_sums();
                 for (auto row_index{0}; row_index < layer.rx_count; ++row_index) {
@@ -140,7 +140,7 @@ namespace hnnet::dag::update::omp {
                         weighted_sum += weights[row_offset + column_index] * signals[layer.tx_begin + column_index];
                     }
                     weighted_sums[layer.rx_begin + row_index] = weighted_sum;
-                    signals[layer.rx_begin + row_index] = neurons[layer.rx_begin + row_index].activate(weighted_sum);
+                    signals[layer.rx_begin + row_index] = activations[layer.rx_begin + row_index](weighted_sum);
                 }
             }
         private:

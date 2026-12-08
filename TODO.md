@@ -28,7 +28,7 @@
   - Valutare layout, blocking e riduzione del traffico read-modify-write nel passo di update prima di introdurre rappresentazioni duplicate dei pesi.
 
 - [ ] **Ridurre il dispatch di attivazione nei batch densi**
-  - `Neuron` conserva un'istanza type-erased di `Activation`; il dispatch avviene una volta per neurone attivato.
+  - Ogni neurone ha un'istanza type-erased di `Activation`; il dispatch avviene una volta per neurone attivato.
   - Raggruppare neuroni/layer per attivazione può rendere possibile applicare la funzione in batch su dati contigui.
 
 ## Stress test / Benchmark
@@ -118,6 +118,6 @@ raccolte solo dentro `train()`)
 
 ## Nota
 
-La classe `BiasNeuron` non esiste nella versione corrente: il bias e un `Neuron`
+La classe `BiasNeuron` non esiste nella versione corrente: il bias e un neurone
 creato tramite `Topology::new_neurons()` e indicato negli indici bias della rete.
 E inizializzato con segnale 1 per l'attivazione Identity e non fa parte dei dati di training.

@@ -46,7 +46,7 @@ namespace hnnet::rule {
             // Accumulate Hebbian weights over the pattern pairs
             bool learn() {
                 // NOTE: assume connections sorted by (rx_index, tx_index) for efficient lookup
-                const auto &connections = _view->definition().topology.connections;
+                const auto connections = _view->definition().topology.connections();
                 for (const auto &[input_index, input_neuron_index] : _view->definition().neuron_indices.inputs | std::views::enumerate) {
                     for (const auto &[target_index, output_neuron_index] : _view->definition().neuron_indices.outputs | std::views::enumerate) {
                         const auto key = std::pair{output_neuron_index, input_neuron_index};

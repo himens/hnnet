@@ -1,6 +1,9 @@
 #pragma once
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <utility>
 #include <vector>
 #include <ranges>
 #define HAS_STDFLOAT __has_include(<stdfloat>)
@@ -24,6 +27,12 @@ namespace hnnet {
     constexpr real_t operator""_real(unsigned long long value) {
         return static_cast<real_t>(value);
     }
+    using IndexPair = std::pair<index_t, index_t>;
+    struct IndexPairHash {
+        std::size_t operator()(const IndexPair &pair) const {
+            return std::hash<index_t>{}(pair.first) ^ (std::hash<index_t>{}(pair.second) << 1);
+        }
+    };
     // Constants
     constexpr int_t simd_register_size{4};
     // Concepts

@@ -45,7 +45,7 @@ namespace hnnet::net {
                 if (not topo_ranks) {
                     throw std::runtime_error("DAGNet::DAGNet: net contains a cycle, topological order does not exist!");
                 }
-                const auto &connections = this->definition().topology.connections;
+                const auto connections = this->definition().topology.connections();
                 auto partitions = this->partitions();
                 std::ranges::sort(partitions, [&] (const auto &lhs, const auto &rhs) { return (*topo_ranks)[lhs.rx_index] < (*topo_ranks)[rhs.rx_index]; });
                 // group partitions sharing the exact same (contiguous) tx range
