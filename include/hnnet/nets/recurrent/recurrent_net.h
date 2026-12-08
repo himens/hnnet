@@ -11,7 +11,6 @@ namespace hnnet::net {
         public:
             class View : public NNet::View {
                 protected:
-                    // Construct a recurrent view
                     explicit View(RecurrentNet &net) : NNet::View(net) {}
                 private:
                     friend class RecurrentNet;

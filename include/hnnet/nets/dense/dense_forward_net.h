@@ -15,7 +15,6 @@ namespace hnnet::net {
             class View : public DAGNet::View {
                 private:
                     friend class DenseForwardNet;
-                    // Construct a dense-forward view.
                     explicit View(DenseForwardNet &net) : DAGNet::View(net) {}
             };
             // Constructor
