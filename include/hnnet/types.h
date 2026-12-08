@@ -28,9 +28,9 @@ namespace hnnet {
     constexpr int_t simd_register_size{4};
     // Concepts
     template <typename T>
-        concept DataType = std::ranges::contiguous_range<T> and std::same_as<std::ranges::range_value_t<T>, real_t>;
+        concept DataType = std::ranges::contiguous_range<T> and std::ranges::sized_range<T> and std::same_as<std::ranges::range_value_t<T>, real_t>;
     template <typename T>
-        concept DatasetType = std::ranges::contiguous_range<T> and DataType<std::ranges::range_reference_t<T>>;
+        concept DatasetType = std::ranges::contiguous_range<T> and std::ranges::sized_range<T> and DataType<std::ranges::range_reference_t<T>>;
     template <typename T>
         concept IndexRange = std::ranges::input_range<T> and std::same_as<std::ranges::range_value_t<T>, index_t>;
     // Data types

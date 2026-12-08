@@ -82,7 +82,7 @@ namespace hnnet {
                     }
                     void seed(const View &view, const DataType auto &input) {
                         const auto &neurons = view.topology().neurons;
-                        if ((input.size() != view.input_neurons_indices().size()) or 
+                        if ((std::ranges::ssize(input) != view.input_neuron_count()) or
                             (_signals.size() != neurons.size()) or 
                             (_weighted_sums.size() != neurons.size())) {
                             throw std::invalid_argument("NNet::State::seed: size error!");
@@ -148,7 +148,7 @@ namespace hnnet {
                     utils::Timer timer{};
                     auto view = self.view();
                     std::println("NNet::train: ==================================");
-                    std::println("NNet::train: Training net with {} samples...   ", std::ranges::size(data.inputs));
+                    std::println("NNet::train: Training net with {} samples...   ", std::ranges::ssize(data.inputs));
                     std::println("NNet::train: ==================================");
                     timer.start();
                     rule.init(view, data);

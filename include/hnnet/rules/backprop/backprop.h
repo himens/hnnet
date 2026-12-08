@@ -27,15 +27,15 @@ namespace hnnet::rule {
                 template <std::derived_from<NNet::View> View, TrainingDataType Data>
                     requires backprop::BackendType<Backend, Data, View, Loss>
                     void init(View view, const Data &data) {
-                        _input_count = std::ssize(data.inputs);
+                        _input_count = std::ranges::ssize(data.inputs);
                         if (_input_count == 0) {
                             throw std::invalid_argument("Backprop::init: inputs must not be empty");
                         }
-                        if (std::ranges::size(data.inputs) != std::ranges::size(data.targets)) {
+                        if (std::ranges::ssize(data.inputs) != std::ranges::ssize(data.targets)) {
                             throw std::invalid_argument("Backprop::init: input and target sample counts must match");
                         }
                         for (const auto &[input, target] : std::views::zip(data.inputs, data.targets)) {
-                            if (std::ssize(input) != view.input_neuron_count() or std::ssize(target) != view.output_neuron_count()) {
+                            if (std::ranges::ssize(input) != view.input_neuron_count() or std::ranges::ssize(target) != view.output_neuron_count()) {
                                 throw std::invalid_argument("Backprop::init: input or target size does not match the network");
                             }
                         }

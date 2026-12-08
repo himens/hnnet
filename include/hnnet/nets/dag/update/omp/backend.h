@@ -18,7 +18,7 @@ namespace hnnet::dag::update::omp {
             // Transfer data to the device
             void to_device(const DatasetType auto &inputs) {
                 for (const auto &input : inputs) {
-                    if (std::ssize(input) != _view->input_neuron_count()) {
+                    if (std::ranges::ssize(input) != _view->input_neuron_count()) {
                         throw std::invalid_argument("Backend::to_device: input or state size does not match the network");
                     }
                 }
@@ -44,7 +44,7 @@ namespace hnnet::dag::update::omp {
                 if ((batch_begin < 0) or (batch_end < batch_begin) or (batch_end > input_count)) {
                     throw std::invalid_argument("Backend::update_states: batch range out of bounds");
                 }
-                if (std::ssize(weights) != _view->connection_count()) {
+                if (std::ranges::ssize(weights) != _view->connection_count()) {
                     throw std::invalid_argument("Backend::update_states: weight counts must match");
                 }
                 const auto batch_size = batch_end - batch_begin;

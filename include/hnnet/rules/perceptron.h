@@ -35,7 +35,7 @@ namespace hnnet::rule {
                 }
                 _targets.clear();
                 for (const auto &target : data.targets) {
-                    if (std::ssize(target) != view.output_neuron_count()) {
+                    if (std::ranges::ssize(target) != view.output_neuron_count()) {
                         throw std::invalid_argument("Perceptron::init: target size does not match the network");
                     }
                     _targets.emplace_back(target);

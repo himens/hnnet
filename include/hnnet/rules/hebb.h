@@ -25,13 +25,13 @@ namespace hnnet::rule {
             }
             // Initialize the Hebbian rule
             void init(NNet::View view, const TrainingDataType auto &data) {
-                if (std::ranges::empty(data.inputs) or std::ranges::size(data.inputs) != std::ranges::size(data.targets)) {
+                if (std::ranges::empty(data.inputs) or std::ranges::ssize(data.inputs) != std::ranges::ssize(data.targets)) {
                     throw std::invalid_argument("Hebb::init: input and target sample counts must match and be nonzero");
                 }
                 _inputs.clear();
                 _targets.clear();
                 for (const auto &[input, target] : std::views::zip(data.inputs, data.targets)) {
-                    if ((std::ranges::distance(input) != view.input_neuron_count()) or (std::ranges::distance(target) != view.output_neuron_count())) {
+                    if ((std::ranges::ssize(input) != view.input_neuron_count()) or (std::ranges::ssize(target) != view.output_neuron_count())) {
                         throw std::invalid_argument("Hebb::init: input or target size does not match the network");
                     }
                     for (const auto &value : input) {
