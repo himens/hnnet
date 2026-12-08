@@ -85,7 +85,7 @@ namespace hnnet::dag::update::omp {
                         update_partition(state, partition, weights);
                     }
                 }
-                const auto output_neurons_indices = _view->output_neurons_indices();
+                const auto &output_neurons_indices = _view->definition().neuron_indices.outputs;
                 index_t output_index{0};
                 for (; output_index <= (std::ssize(output_neurons_indices) - simd_register_size); output_index += simd_register_size) {
                     output[output_index]     = signals[output_neurons_indices[output_index]];
@@ -100,8 +100,8 @@ namespace hnnet::dag::update::omp {
             // Propagate signals through one sparse partition
             void update_partition(NNet::State &state, const NNet::Partition &partition, std::span<const real_t> weights) const {
                 real_t weighted_sum{0.0_real};
-                const auto &connections = _view->topology().connections;
-                const auto &neurons = _view->topology().neurons;
+                const auto &connections = _view->definition().topology.connections;
+                const auto &neurons = _view->definition().topology.neurons;
                 auto signals = state.signals();
                 auto weighted_sums = state.weighted_sums();
                 auto connection_index = partition.connection_begin;
@@ -121,7 +121,7 @@ namespace hnnet::dag::update::omp {
             }
             // Propagate signals through one dense layer
             void update_layer(NNet::State &state, const net::DAGNet::Layer &layer, std::span<const real_t> weights) const {
-                const auto &neurons = _view->topology().neurons;
+                const auto &neurons = _view->definition().topology.neurons;
                 auto signals = state.signals();
                 auto weighted_sums = state.weighted_sums();
                 for (auto row_index{0}; row_index < layer.rx_count; ++row_index) {

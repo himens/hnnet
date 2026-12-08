@@ -102,9 +102,9 @@ void omp_benchmark(const std::vector<DigitData> &train_digits, const std::vector
     // create net
     constexpr size_t nb_hidden{128};
     net::DenseForwardNet classifier{
-        dense::Layer{nb_pixels, NeuronType::input,  activation::Identity{}},
-        dense::Layer{nb_hidden, NeuronType::hidden, activation::Sigmoid{}},
-        dense::Layer{nb_digits, NeuronType::output, activation::Sigmoid{}}
+        dense::Layer{nb_pixels, activation::Identity{}},
+        dense::Layer{nb_hidden, activation::Sigmoid{}},
+        dense::Layer{nb_digits, activation::Sigmoid{}}
     };
     // encode data
     const auto train_data = encode(train_digits);
@@ -133,15 +133,15 @@ void metal_benchmark(const std::vector<DigitData> &train_digits, const std::vect
     // create net
     constexpr size_t nb_hidden{1024};
     net::DenseForwardNet classifier{
-        dense::Layer{nb_pixels, NeuronType::input,  activation::Identity{}},
-        dense::Layer{nb_hidden, NeuronType::hidden, activation::ReLU{}},
-        dense::Layer{nb_hidden, NeuronType::hidden, activation::ReLU{}},
-        dense::Layer{nb_hidden, NeuronType::hidden, activation::ReLU{}},
-        dense::Layer{nb_hidden, NeuronType::hidden, activation::ReLU{}},
-        dense::Layer{nb_hidden, NeuronType::hidden, activation::ReLU{}},
-        dense::Layer{nb_hidden, NeuronType::hidden, activation::ReLU{}},
-        dense::Layer{nb_hidden, NeuronType::hidden, activation::ReLU{}},
-        dense::Layer{nb_digits, NeuronType::output, activation::Sigmoid{}}
+        dense::Layer{nb_pixels, activation::Identity{}},
+        dense::Layer{nb_hidden, activation::ReLU{}},
+        dense::Layer{nb_hidden, activation::ReLU{}},
+        dense::Layer{nb_hidden, activation::ReLU{}},
+        dense::Layer{nb_hidden, activation::ReLU{}},
+        dense::Layer{nb_hidden, activation::ReLU{}},
+        dense::Layer{nb_hidden, activation::ReLU{}},
+        dense::Layer{nb_hidden, activation::ReLU{}},
+        dense::Layer{nb_digits, activation::Sigmoid{}}
     };
     // encode data
     const auto train_data = encode(train_digits);

@@ -90,12 +90,12 @@ namespace hnnet::backprop::omp {
                                 const NNet::State &state,
                                 const LossType auto &loss) {
                     const auto target = _targets[input_index];
-                    const auto &neurons = _view->topology().neurons;
-                    const auto &connections = _view->topology().connections;
+                    const auto &neurons = _view->definition().topology.neurons;
+                    const auto &connections = _view->definition().topology.connections;
                     const auto partitions = _view->partitions();
                     const auto layers = _view->layers();
                     const auto partition_layer_indices = _view->partition_layer_indices();
-                    const auto output_neurons_indices = _view->output_neurons_indices();
+                    const auto &output_neurons_indices = _view->definition().neuron_indices.outputs;
                     const auto signals = state.signals();
                     const auto weighted_sums = state.weighted_sums();
                     auto &deltas = _deltas[thread_index];
@@ -116,7 +116,7 @@ namespace hnnet::backprop::omp {
                             const auto &layer = layers[layer_index];
                             for (auto row_index{0}; row_index < layer.rx_count; ++row_index) {
                                 const auto rx_index = layer.rx_begin + row_index;
-                                if (neurons[rx_index].type() != NeuronType::output) {
+                                if (std::ranges::find(output_neurons_indices, rx_index) == output_neurons_indices.end()) {
                                     const auto &weighted_sum = weighted_sums[rx_index];
                                     deltas[rx_index] *= neurons[rx_index].activation().derivative(weighted_sum);
                                 }
@@ -132,7 +132,7 @@ namespace hnnet::backprop::omp {
                         else {
                             const auto &partition = partitions[partition_index];
                             const auto &rx_index = partition.rx_index;
-                            if (neurons[rx_index].type() != NeuronType::output) {
+                            if (std::ranges::find(output_neurons_indices, rx_index) == output_neurons_indices.end()) {
                                 const auto &weighted_sum = weighted_sums[rx_index];
                                 deltas[rx_index] *= neurons[rx_index].activation().derivative(weighted_sum);
                             }

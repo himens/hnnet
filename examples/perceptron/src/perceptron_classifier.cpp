@@ -99,8 +99,8 @@ std::vector<LetterData> read_letters(const std::string &filename) {
 int main() {
     // create net
     net::DenseForwardNet classifier{
-        dense::Layer{nb_rows * nb_columns, NeuronType::input, activation::Identity{}},
-        dense::Layer{nb_letters, NeuronType::output, activation::Perceptron{}}
+        dense::Layer{nb_rows * nb_columns, activation::Identity{}},
+        dense::Layer{nb_letters, activation::Perceptron{}}
     };
     // train net
     std::vector<LetterData> letters{};

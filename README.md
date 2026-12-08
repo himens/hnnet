@@ -3,13 +3,13 @@
 hNNet is a small C++26 framework for building neural networks. Its core separates network structure, signal propagation, and learning strategies:
 
 - `Topology` assembles neurons and connections before network construction
-- `NNet` acquires those data, validates connections, and prepares weights, partitions, and input/output/bias metadata; `DAGNet` adds cycle validation, topologically ordered partitions, and dense-layer detection
+- `NNet` acquires a network definition, validates connections and neuron indices, and prepares weights and partitions; `DAGNet` adds cycle validation, topologically ordered partitions, and dense-layer detection
 - `DenseForwardNet` builds fully connected feed-forward networks from a sequence of layer descriptions
 - `RecurrentNet` accepts topologies with at least one directed cycle
 - update backends such as `dag::update::omp::Backend` and `dense::update::omp::Backend` propagate signals through a network view
 - learning rules such as `rule::Perceptron` and `rule::Backprop` plug into `train(...)`
 
-`Neuron` is a concrete type. Its role (`input`, `hidden`, `output`, or `bias`) and activation function are selected when it is created. The built-in learning rules are examples of strategies that operate on the network without making the neuron type depend on a particular learning algorithm.
+`Neuron` is a concrete type with an activation function. Input, output, and bias roles are specified separately by the network definition. The built-in learning rules are examples of strategies that operate on the network without making the neuron type depend on a particular learning algorithm.
 
 Each neuron stores a type-erased `Activation`: a copyable object providing
 `operator()(real_t)` and `derivative(real_t)`. The core does not depend on the
@@ -91,9 +91,9 @@ Classifier data representation details:
 int main() {
     using namespace hnnet;
     net::DenseForwardNet gate{
-        dense::Layer{2, NeuronType::input, activation::Identity{}},
-        dense::Layer{4, NeuronType::hidden, activation::Sigmoid{}, true},
-        dense::Layer{1, NeuronType::output, activation::Sigmoid{}, true}
+        dense::Layer{2, activation::Identity{}},
+        dense::Layer{4, activation::Sigmoid{}, true},
+        dense::Layer{1, activation::Sigmoid{}, true}
     };
 
     const std::array<std::array<real_t, 2>, 4> inputs{{
@@ -158,18 +158,23 @@ It is a mutable description, not an executable or necessarily acyclic network.
 #include "hnnet/topology.h"
 
 hnnet::Topology topology;
-auto inputs = topology.new_neurons(
-    2, hnnet::NeuronType::input, hnnet::activation::Identity{});
-auto outputs = topology.new_neurons(
-    1, hnnet::NeuronType::output, hnnet::activation::Identity{});
+auto inputs = topology.new_neurons(2, hnnet::activation::Identity{});
+auto outputs = topology.new_neurons(1, hnnet::activation::Identity{});
 topology.connect(inputs, outputs);
 
-hnnet::net::DAGNet net{std::move(topology)};
+hnnet::NNet::NetDefinition definition{
+    .topology = std::move(topology),
+    .neuron_indices = {.inputs = std::move(inputs), .outputs = std::move(outputs)}
+};
+hnnet::net::DAGNet net{std::move(definition)};
 ```
 
-The constructor takes ownership of the vectors. `NNet` validates connection
-endpoints and duplicates, sorts connections by receiver/transmitter, builds
-partitions, and identifies input, output, and bias neurons. `DAGNet` rejects
+The constructor takes ownership of the definition. `NNet` validates connection
+endpoints and duplicates, as well as neuron indices and their roles, sorts
+connections by receiver/transmitter, and builds partitions. Input and output
+indices may overlap; bias indices must be disjoint from both. Indices within
+each list must be unique and in range, and their order determines sample order.
+`DAGNet` rejects
 cycles and orders the partitions topologically during its own construction.
 `RecurrentNet` requires at least one directed cycle; self-connections count as cycles.
 There is no user-facing finalization step, and constructed networks do not
@@ -185,15 +190,15 @@ expose neuron or connection construction helpers.
 Input and output samples are contiguous ranges of `real_t`; datasets are contiguous ranges of those samples, and `dataset_vector_t` is `std::vector<std::vector<real_t>>`. `TrainingData{inputs, targets}` bundles the two datasets passed to `train(...)`.
 
 2. `DAGNet` and `DenseForwardNet`
-    - `DAGNet` can be constructed directly from a `Topology`; it orders the partitions topologically and detects dense layers
+    - `DAGNet` can be constructed from a `NNet::NetDefinition`; it orders the partitions topologically and detects dense layers
     - dense candidates are grouped directly by their contiguous source range, then checked for contiguous partitions, receivers, and weights; descriptors are stored in topological order and include single-receiver layers
-    - `DenseForwardNet` assembles a `Topology` from `dense::Layer` descriptions and passes it to the `DAGNet` constructor; each requested bias is created before the receivers, keeping it contiguous with the source neurons, and connected with independent weights to every receiver
+    - `DenseForwardNet` assembles a definition from at least two `dense::Layer` descriptions: the first is input, the last output, and intermediate layers are hidden; each requested bias is created before the receivers, keeping it contiguous with the source neurons, and connected with independent weights to every receiver
     - `dag::update::omp::Backend` propagates dense layers and remaining sparse partitions in topological order; `dense::update::omp::Backend` provides dense-network inference through it, and Metal provides the corresponding `dense::update::metal::Backend`
 
 Inference takes a dataset and an update backend, for example `net.infer(inputs, dense::update::omp::Backend{})`, and returns one output vector per input sample.
 
 3. `RecurrentNet`
-    - accepts a `Topology` with at least one directed cycle and exposes a `RecurrentNet::View`
+    - accepts a definition with at least one directed cycle in its topology and exposes a `RecurrentNet::View`
     - does not impose symmetric connections or weights; those are requirements of specific models
     - does not yet provide a recurrent update backend or learning rule
 
@@ -203,12 +208,14 @@ Inference takes a dataset and an update backend, for example `net.infer(inputs, 
 
 `rule::Perceptron` takes a learning rate. It works on any `NNet::View`, runs its own forward pass over the connections without an update backend, and is meant for single-layer networks.
 
+`rule::Hebb` requires bipolar input and target values (`-1` or `+1`) and accumulates their products on existing input-to-output connections.
+
 `rule::Backprop<Backend, Loss>` takes `(backend, loss, batch_size)`. The rule owns the backend by value and requires the generic `hnnet::BackendType` contract plus `backprop::BackendType`, which adds the backpropagation operation. `Perceptron` and `Backprop` initialize their own weights uniformly in `[-0.1, 0.1]`; Backprop passes the initial weights separately to its backend's `init(view, initial_weights)`.
 
 ### Views
 
-`NNet::View` exposes the topology by const reference and read-only spans of weights,
-partitions, and input/output/bias neuron indices. Learning rules and backends work
+`NNet::View` exposes the network definition by const reference and read-only spans
+of weights and partitions. Learning rules and backends work
 on their own copy of the weights and hand the result back through `apply(weights)`.
 `DAGNet::View` additionally exposes:
 
