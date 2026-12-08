@@ -119,5 +119,5 @@ raccolte solo dentro `train()`)
 ## Nota
 
 La classe `BiasNeuron` non esiste nella versione corrente: il bias e un `Neuron`
-di tipo `NeuronType::bias`, creato tramite `Topology::new_neurons()` e inizializzato
-con segnale 1 per l'attivazione Identity. Non fa parte dei dati di training.
+creato tramite `Topology::new_neurons()` e indicato negli indici bias della rete.
+E inizializzato con segnale 1 per l'attivazione Identity e non fa parte dei dati di training.

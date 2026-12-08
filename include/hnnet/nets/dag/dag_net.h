@@ -40,12 +40,12 @@ namespace hnnet::net {
             };
         public:
             // Constructor
-            DAGNet(Topology topology) : NNet(std::move(topology)) {
-                const auto topo_ranks = find_topological_ranks(this->topology());
+            DAGNet(NetDefinition definition) : NNet(std::move(definition)) {
+                const auto topo_ranks = find_topological_ranks(this->definition().topology);
                 if (not topo_ranks) {
                     throw std::runtime_error("DAGNet::DAGNet: net contains a cycle, topological order does not exist!");
                 }
-                const auto &connections = this->topology().connections;
+                const auto &connections = this->definition().topology.connections;
                 auto partitions = this->partitions();
                 std::ranges::sort(partitions, [&] (const auto &lhs, const auto &rhs) { return (*topo_ranks)[lhs.rx_index] < (*topo_ranks)[rhs.rx_index]; });
                 // group partitions sharing the exact same (contiguous) tx range

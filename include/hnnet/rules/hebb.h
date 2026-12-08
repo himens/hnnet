@@ -9,25 +9,22 @@
 #include <vector>
 #include "hnnet/nnet.h"
 
-namespace hnnet::hebb {
-    enum class EncodingType { bipolar, binary };
-}
-
 namespace hnnet::rule {
     ////////////////
     // Hebb class //
     ////////////////
     class Hebb {
         public:
-            // Set the encoding of input and target patterns
-            void set_encoding_type(const hebb::EncodingType encoding) {
-                _encoding = encoding;
-            }
             // Initialize the Hebbian rule
             void init(NNet::View view, const TrainingDataType auto &data) {
                 if (std::ranges::empty(data.inputs) or std::ranges::ssize(data.inputs) != std::ranges::ssize(data.targets)) {
                     throw std::invalid_argument("Hebb::init: input and target sample counts must match and be nonzero");
                 }
+                auto validate = [](const real_t value) {
+                    if ((value != -1.0_real) and (value != 1.0_real)) {
+                        throw std::invalid_argument("Hebb::init: pattern values must be -1 or +1");
+                    }
+                };
                 _inputs.clear();
                 _targets.clear();
                 for (const auto &[input, target] : std::views::zip(data.inputs, data.targets)) {
@@ -49,9 +46,9 @@ namespace hnnet::rule {
             // Accumulate Hebbian weights over the pattern pairs
             bool learn() {
                 // NOTE: assume connections sorted by (rx_index, tx_index) for efficient lookup
-                const auto &connections = _view->topology().connections;
-                for (const auto &[input_index, input_neuron_index] : _view->input_neurons_indices() | std::views::enumerate) {
-                    for (const auto &[target_index, output_neuron_index] : _view->output_neurons_indices() | std::views::enumerate) {
+                const auto &connections = _view->definition().topology.connections;
+                for (const auto &[input_index, input_neuron_index] : _view->definition().neuron_indices.inputs | std::views::enumerate) {
+                    for (const auto &[target_index, output_neuron_index] : _view->definition().neuron_indices.outputs | std::views::enumerate) {
                         const auto key = std::pair{output_neuron_index, input_neuron_index};
                         const auto connection = std::ranges::lower_bound(connections, key, {}, [] (const Connection &value) { return std::pair{value.rx_index, value.tx_index}; });
                         if ((connection == connections.end()) or (connection->rx_index != output_neuron_index) or (connection->tx_index != input_neuron_index)) {
@@ -59,7 +56,7 @@ namespace hnnet::rule {
                         }
                         const auto connection_index = std::distance(connections.begin(), connection);
                         for (const auto &[input, target] : std::views::zip(_inputs, _targets)) {
-                            _weights[connection_index] += encode(input[input_index]) * encode(target[target_index]);
+                            _weights[connection_index] += input[input_index] * target[target_index];
                         }
                     }
                 }
@@ -70,19 +67,7 @@ namespace hnnet::rule {
                 weights = std::move(_weights);
             }
         private:
-            // Validate a pattern value against its encoding
-            void validate(const real_t value) const {
-                const auto valid = (_encoding == hebb::EncodingType::bipolar) ? (value == -1.0_real or value == 1.0_real) : (value == 0.0_real or value == 1.0_real);
-                if (not valid) {
-                    throw std::invalid_argument("Hebb::init: invalid pattern value");
-                }
-            }
-            // Convert a pattern value to bipolar encoding
-            real_t encode(const real_t value) const {
-                return _encoding == hebb::EncodingType::binary ? 2.0_real * value - 1.0_real : value;
-            }
             // Data members
-            hebb::EncodingType _encoding{hebb::EncodingType::bipolar};
             std::optional<NNet::View> _view{};
             std::vector<std::span<const real_t>> _inputs{};
             std::vector<std::span<const real_t>> _targets{};

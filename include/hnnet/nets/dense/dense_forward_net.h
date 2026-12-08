@@ -1,6 +1,5 @@
 #pragma once
 #include <cstddef>
-#include <stdexcept>
 #include <utility>
 #include "hnnet/activations/identity.h"
 #include "hnnet/nets/dag/dag_net.h"
@@ -21,38 +20,34 @@ namespace hnnet::net {
             };
             // Constructor
             template <dense::LayerType... Layers>
-                requires (sizeof...(Layers) > 0)
-                explicit DenseForwardNet(const Layers &...layers) : DAGNet(make_topology(layers...)) {}
+                requires (sizeof...(Layers) >= 2)
+                explicit DenseForwardNet(const Layers &...layers) : DAGNet(make_definition(layers...)) {}
             // Create a dense-forward view of the network.
             View view() {
                 return View(*this);
             }
         private:
-            // Make dense topology
+            // Make dense network definition
             template <dense::LayerType... Layers>
-                requires (sizeof...(Layers) > 0)
-                static Topology make_topology(const Layers &...layers) {
-                    if (layers...[0].type != NeuronType::input) {
-                        throw std::invalid_argument("DenseForwardNet::DenseForwardNet: first layer must be of input type!");
-                    }
-                    if (layers...[sizeof...(Layers) - 1].type != NeuronType::output) {
-                        throw std::invalid_argument("DenseForwardNet::DenseForwardNet: last layer must be of output type!");
-                    }
+                requires (sizeof...(Layers) >= 2)
+                static NetDefinition make_definition(const Layers &...layers) {
                     Topology topology;
-                    auto tx_indices = topology.new_neurons(layers...[0].size, layers...[0].type, layers...[0].activation);
-                    auto connect_layer = [&] (const auto &layer) {
-                        const auto bias_indices = layer.biased ? topology.new_neurons(1, NeuronType::bias, activation::Identity{}) : std::vector<index_t>{};
-                        const auto rx_indices = topology.new_neurons(layer.size, layer.type, layer.activation);
+                    NeuronIndices indices;
+                    auto connect_layer = [&topology, &biases = indices.biases] (const auto &tx_indices, const auto &layer) {
+                        const auto bias_indices = layer.biased ? topology.new_neurons(1, activation::Identity{}) : std::vector<index_t>{};
+                        auto rx_indices = topology.new_neurons(layer.size, layer.activation);
                         topology.connect(tx_indices, rx_indices);
                         if (layer.biased) {
                             topology.connect(bias_indices, rx_indices);
+                            biases.push_back(bias_indices.front());
                         }
-                        tx_indices = rx_indices;
+                        return rx_indices;
                     };
+                    indices.inputs = topology.new_neurons(layers...[0].size, layers...[0].activation);
                     [&]<size_t... LayerIndex>(std::index_sequence<LayerIndex...>) {
-                        (connect_layer(layers...[LayerIndex + 1]), ...);
+                        ((indices.outputs = connect_layer(LayerIndex == 0 ? indices.inputs : indices.outputs, layers...[LayerIndex + 1])), ...);
                     }(std::make_index_sequence<sizeof...(Layers) - 1>{});
-                    return topology;
+                    return {std::move(topology), std::move(indices)};
                 }
     };
 }

@@ -5,15 +5,10 @@ namespace hnnet {
     //////////////////
     // Neuron class //
     //////////////////
-    enum class NeuronType { input, hidden, output, bias };
     class Neuron {
         public:
             // Constructor
-            explicit Neuron(const NeuronType type, const Activation activation) : _type(type), _activation(activation) {}
-            // Get neuron type
-            NeuronType type() const {
-                return _type;
-            }
+            explicit Neuron(const Activation activation) : _activation(activation) {}
             // Get the activation function
             const Activation& activation() const {
                 return _activation;
@@ -24,7 +19,6 @@ namespace hnnet {
             }
         private:
             // Data members
-            NeuronType _type;
             Activation _activation;
     };
 }

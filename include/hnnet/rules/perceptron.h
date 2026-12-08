@@ -62,13 +62,13 @@ namespace hnnet::rule {
             void update_state(NNet::State &state, const DataType auto &input) const {
                 std::ranges::fill(state.weighted_sums(), 0.0_real);
                 state.seed(*_view, input);
-                const auto &neurons = _view->topology().neurons;
+                const auto &neurons = _view->definition().topology.neurons;
                 auto signals = state.signals();
                 auto weighted_sums = state.weighted_sums();
-                for (const auto &[connection_index, connection] : _view->topology().connections | std::views::enumerate) {
+                for (const auto &[connection_index, connection] : _view->definition().topology.connections | std::views::enumerate) {
                     weighted_sums[connection.rx_index] += _weights[connection_index] * signals[connection.tx_index];
                 }
-                for (const auto &output_neuron_index : _view->output_neurons_indices()) {
+                for (const auto &output_neuron_index : _view->definition().neuron_indices.outputs) {
                     signals[output_neuron_index] = neurons[output_neuron_index].activate(weighted_sums[output_neuron_index]);
                 }
             }
@@ -76,13 +76,13 @@ namespace hnnet::rule {
             real_t update_weights(NNet::State &state, const DataType auto &targets) {
                 real_t squared_error{0.0_real};
                 const auto signals = state.signals();
-                for (const auto &[target, output_neuron_index] : std::views::zip(targets, _view->output_neurons_indices())) {
+                for (const auto &[target, output_neuron_index] : std::views::zip(targets, _view->definition().neuron_indices.outputs)) {
                     const auto signal = signals[output_neuron_index];
                     squared_error += _mean_squared_error(target, signal);
                     if (std::abs(target - signal) < 1e-6_real) {
                         continue;  // No update needed if the error is negligible
                     }
-                    for (const auto &[connection_index, connection] : _view->topology().connections | std::views::enumerate) {
+                    for (const auto &[connection_index, connection] : _view->definition().topology.connections | std::views::enumerate) {
                         if (connection.rx_index == output_neuron_index) {
                             _weights[connection_index] += _learning_rate * target * signals[connection.tx_index];
                         }

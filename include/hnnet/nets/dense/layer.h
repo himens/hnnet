@@ -6,7 +6,6 @@ namespace hnnet::dense {
     template <ActivationType Activation>
         struct Layer {
             int_t size;
-            NeuronType type;
             Activation activation;
             bool biased{false};
         };

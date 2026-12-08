@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 #include "hnnet/topology.h"
@@ -21,6 +22,15 @@ namespace hnnet {
     class NNet {
         public:
             // Data types
+            struct NeuronIndices {
+                std::vector<index_t> inputs;
+                std::vector<index_t> outputs;
+                std::vector<index_t> biases;
+            };
+            struct NetDefinition {
+                Topology topology;
+                NeuronIndices neuron_indices;
+            };
             struct Partition {
                 index_t rx_index;
                 index_t connection_begin;
@@ -29,35 +39,25 @@ namespace hnnet {
             class View {
                 public:
                     int_t neuron_count() const {
-                        return std::ssize(_net->_topology.neurons);
+                        return std::ssize(_net->_definition.topology.neurons);
                     }
                     int_t input_neuron_count() const {
-                        return std::ssize(_net->_input_neurons_indices);
+                        return std::ssize(_net->_definition.neuron_indices.inputs);
                     }
                     int_t output_neuron_count() const {
-                        return std::ssize(_net->_output_neurons_indices);
+                        return std::ssize(_net->_definition.neuron_indices.outputs);
                     }
                     int_t connection_count() const {
-                        return std::ssize(_net->_topology.connections);
+                        return std::ssize(_net->_definition.topology.connections);
                     }
-                    // Get the network topology
-                    const Topology& topology() const {
-                        return _net->_topology;
+                    const NetDefinition& definition() const {
+                        return _net->_definition;
                     }
                     std::span<const real_t> weights() const {
                         return _net->_weights;
                     }
                     std::span<const Partition> partitions() const {
                         return _net->_partitions;
-                    }
-                    std::span<const index_t> output_neurons_indices() const {
-                        return _net->_output_neurons_indices;
-                    }
-                    std::span<const index_t> input_neurons_indices() const {
-                        return _net->_input_neurons_indices;
-                    }
-                    std::span<const index_t> bias_neurons_indices() const {
-                        return _net->_bias_neurons_indices;
                     }
                 protected:
                     explicit View(NNet& net) : _net(&net) {}
@@ -87,17 +87,18 @@ namespace hnnet {
                         return _weighted_sums;
                     }
                     void seed(const View &view, const DataType auto &input) {
-                        const auto &neurons = view.topology().neurons;
+                        const auto &definition = view.definition();
+                        const auto &neurons = definition.topology.neurons;
                         if ((std::ranges::ssize(input) != view.input_neuron_count()) or
                             (_signals.size() != neurons.size()) or 
                             (_weighted_sums.size() != neurons.size())) {
                             throw std::invalid_argument("NNet::State::seed: size error!");
                         }
-                        for (const auto &[input_neuron_index, input_value] : std::views::zip(view.input_neurons_indices(), input)) {
+                        for (const auto &[input_neuron_index, input_value] : std::views::zip(definition.neuron_indices.inputs, input)) {
                             _weighted_sums[input_neuron_index] = input_value;
                             _signals[input_neuron_index] = neurons[input_neuron_index].activate(input_value);
                         }
-                        for (const auto &bias_neuron_index : view.bias_neurons_indices()) {
+                        for (const auto &bias_neuron_index : definition.neuron_indices.biases) {
                             _weighted_sums[bias_neuron_index] = 1.0_real;
                             _signals[bias_neuron_index] = neurons[bias_neuron_index].activate(1.0_real);
                         }
@@ -108,33 +109,36 @@ namespace hnnet {
             };
         public:
             // Constructor
-            NNet(Topology topology) : _topology(std::move(topology)), _weights(_topology.connections.size(), 0.0_real) {
-                const auto neuron_count = std::ssize(_topology.neurons);
-                for (const auto &[tx_index, rx_index] : _topology.connections) {
+            NNet(NetDefinition definition) : _definition(std::move(definition)), _weights(_definition.topology.connections.size(), 0.0_real) {
+                const auto neuron_count = std::ssize(_definition.topology.neurons);
+                for (const auto &[tx_index, rx_index] : _definition.topology.connections) {
                     if ((tx_index < 0) or (tx_index >= neuron_count) or (rx_index < 0) or (rx_index >= neuron_count)) {
                         throw std::out_of_range("NNet::NNet: connection index out-of-range!");
                     }
                 }
-                if (has_duplicate_connection(_topology.connections)) {
+                if (has_duplicate_connection(_definition.topology.connections)) {
                     throw std::invalid_argument("NNet::NNet: duplicate connection!");
                 }
-                for (const auto &[neuron_index, neuron] : _topology.neurons | std::views::enumerate) {
-                    switch (neuron.type()) {
-                        case NeuronType::input:
-                            _input_neurons_indices.push_back(neuron_index);
-                            break;
-                        case NeuronType::output:
-                            _output_neurons_indices.push_back(neuron_index);
-                            break;
-                        case NeuronType::bias:
-                            _bias_neurons_indices.push_back(neuron_index);
-                            break;
-                        default:
-                            break;
+                for (const auto list : {std::span<const index_t>{_definition.neuron_indices.inputs},
+                                        std::span<const index_t>{_definition.neuron_indices.outputs},
+                                        std::span<const index_t>{_definition.neuron_indices.biases}}) {
+                    for (const auto index : list) {
+                        if ((index < 0) or (index >= neuron_count)) {
+                            throw std::out_of_range("NNet::NNet: neuron index out-of-range!");
+                        }
+                    }
+                    if (has_duplicate_index(list)) {
+                        throw std::invalid_argument("NNet::NNet: duplicate neuron index!");
                     }
                 }
-                _partitions = make_partitions(_topology.connections);
-                std::println("NNet::NNet: neuron(s): {}, connection(s): {}, partition(s): {}", _topology.neurons.size(), _topology.connections.size(), _partitions.size());
+                for (const auto bias : _definition.neuron_indices.biases) {
+                    if ((std::ranges::find(_definition.neuron_indices.inputs, bias) != _definition.neuron_indices.inputs.end()) or
+                        (std::ranges::find(_definition.neuron_indices.outputs, bias) != _definition.neuron_indices.outputs.end())) {
+                        throw std::invalid_argument("NNet::NNet: bias cannot be input or output!");
+                    }
+                }
+                _partitions = make_partitions(_definition.topology.connections);
+                std::println("NNet::NNet: neuron(s): {}, connection(s): {}, partition(s): {}", _definition.topology.neurons.size(), _definition.topology.connections.size(), _partitions.size());
             }
             // Destructor
             virtual ~NNet() = default;
@@ -197,9 +201,8 @@ namespace hnnet {
                 }
             };
             // Getters
-            // Get the validated topology
-            const Topology& topology() const {
-                return _topology;
+            const NetDefinition& definition() const {
+                return _definition;
             }
             std::span<const Partition> partitions() const {
                 return _partitions;
@@ -242,6 +245,16 @@ namespace hnnet {
                 return topo_ranks;
             }
         private:
+            // Check for duplicate neuron indices
+            static bool has_duplicate_index(const std::span<const index_t> indices) {
+                std::unordered_set<index_t> seen;
+                for (const auto &index : indices) {
+                    if (not seen.insert(index).second) {
+                        return true;
+                    }
+                }
+                return false;
+            }
             // Check for duplicate connections
             static bool has_duplicate_connection(const std::span<Connection> connections) {
                 std::unordered_map<IndexPair, index_t, IndexPairHash> hash_map;
@@ -272,11 +285,8 @@ namespace hnnet {
         private:
             // Data members
             bool _trained{false};
-            Topology _topology{};
+            NetDefinition _definition{};
             std::vector<real_t> _weights{};
             std::vector<Partition> _partitions{};
-            std::vector<index_t> _input_neurons_indices{};
-            std::vector<index_t> _output_neurons_indices{};
-            std::vector<index_t> _bias_neurons_indices{};
     };
 }

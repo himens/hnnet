@@ -41,8 +41,8 @@ namespace hnnet::dense::update::metal {
                 _context = context;
                 _parameters = {hnnet::metal::checked_count(view.neuron_count()),
                                hnnet::metal::checked_count(view.connection_count()),
-                               hnnet::metal::checked_count(view.input_neurons_indices().size()),
-                               hnnet::metal::checked_count(view.output_neurons_indices().size()), 0, 0, 0};
+                               hnnet::metal::checked_count(view.definition().neuron_indices.inputs.size()),
+                               hnnet::metal::checked_count(view.definition().neuron_indices.outputs.size()), 0, 0, 0};
                 if (_parameters.neuron_count == 0) throw std::invalid_argument("Metal: network must not be empty");
                 const auto layers = view.layers();
                 if (layers.empty()) throw std::invalid_argument("Metal: network must have a dense connection layer");
@@ -59,16 +59,16 @@ namespace hnnet::dense::update::metal {
                 }
                 _parameters.output_begin = _layers.back().shape.rx_begin;
                 std::vector<std::uint32_t> input_positions(_parameters.neuron_count, std::numeric_limits<std::uint32_t>::max());
-                const auto input_indices = view.input_neurons_indices();
+                const auto &input_indices = view.definition().neuron_indices.inputs;
                 for (std::uint32_t input = 0; input < _parameters.input_count; ++input) {
                     input_positions[input_indices[input]] = input;
                 }
-                for (const auto bias_index : view.bias_neurons_indices()) {
+                for (const auto bias_index : view.definition().neuron_indices.biases) {
                     input_positions[bias_index] = 0xfffffffeu;
                 }
                 _input_positions = _context.upload(input_positions);
                 std::vector<activation::GpuActivation> activations;
-                for (const auto &neuron : view.topology().neurons) {
+                for (const auto &neuron : view.definition().topology.neurons) {
                     activations.push_back(activation::to_gpu(neuron.activation()));
                 }
                 _owned_activations = _context.upload(activations);

@@ -10,8 +10,8 @@ int main() {
     using namespace hnnet;
     // create net
     net::DenseForwardNet gate{
-        dense::Layer{2, NeuronType::input, activation::Identity{}},
-        dense::Layer{1, NeuronType::output, activation::Perceptron{}, true}
+        dense::Layer{2, activation::Identity{}},
+        dense::Layer{1, activation::Perceptron{}, true}
     };
     // train net
     const std::array<std::vector<real_t>, 4> inputs{{
