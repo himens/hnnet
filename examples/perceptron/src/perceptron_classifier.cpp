@@ -104,9 +104,9 @@ int main() {
     };
     // train net
     std::vector<LetterData> letters{};
-    letters.append_range(read_letters("data/letters/train_1.txt"));
-    letters.append_range(read_letters("data/letters/train_2.txt"));
-    letters.append_range(read_letters("data/letters/train_3.txt"));
+    letters.append_range(read_letters("assets/letters/train_1.txt"));
+    letters.append_range(read_letters("assets/letters/train_2.txt"));
+    letters.append_range(read_letters("assets/letters/train_3.txt"));
     dataset_vector_t inputs(letters.size());
     dataset_vector_t targets(letters.size());
     for (const auto &[i, letter] : letters | std::views::enumerate) {
@@ -115,7 +115,7 @@ int main() {
     }
     classifier.train(TrainingData{inputs, targets}, rule::Perceptron{1.0_real});
     // use net (inference)
-    for (const auto &[ch, pixels] : read_letters("data/letters/noisy_1.txt")) {
+    for (const auto &[ch, pixels] : read_letters("assets/letters/noisy_1.txt")) {
         const auto outputs = classifier.infer(dataset_vector_t{encode(pixels)}, dense::update::omp::Backend{});
         for (const auto &output : outputs) {
             std::println("Expected letter = {}, classifier response = {}", ch, decode(output));

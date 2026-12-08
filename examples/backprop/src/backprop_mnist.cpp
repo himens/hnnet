@@ -163,8 +163,8 @@ void metal_benchmark(const std::vector<DigitData> &train_digits, const std::vect
 #endif
 // Classify MNIST handwritten digits using a back-propagation neural network w/ one hidden layer
 int main() {
-    const auto train_digits = read_digits("data/mnist/mnist_train.csv", nb_training_samples);
-    const auto test_digits = read_digits("data/mnist/mnist_test.csv", nb_test_samples);
+    const auto train_digits = read_digits("assets/mnist/mnist_train.csv", nb_training_samples);
+    const auto test_digits = read_digits("assets/mnist/mnist_test.csv", nb_test_samples);
 #ifdef METAL
     metal_benchmark(train_digits, test_digits);
 #else
