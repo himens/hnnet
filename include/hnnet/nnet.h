@@ -67,7 +67,13 @@ namespace hnnet {
             };
             class State {
                 public:
-                    explicit State(const int_t neuron_count) : _signals(neuron_count, 0.0_real), _weighted_sums(neuron_count, 0.0_real) {}
+                    explicit State(const int_t neuron_count) {
+                        if (neuron_count < 0) {
+                            throw std::invalid_argument("NNet::State: invalid neuron count!");
+                        }
+                        _signals.resize(neuron_count, 0.0_real);
+                        _weighted_sums.resize(neuron_count, 0.0_real);
+                    }
                     std::span<const real_t> signals() const {
                         return _signals;
                     }

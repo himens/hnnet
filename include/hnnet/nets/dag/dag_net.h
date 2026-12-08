@@ -93,7 +93,7 @@ namespace hnnet::net {
                                       .rx_count      = std::ssize(partition_indices),
                                       .weight_offset = first.connection_begin});
                     for (const auto partition_index : partition_indices) {
-                        _partition_layer_indices[partition_index] = _layers.size() - 1;
+                        _partition_layer_indices[partition_index] = std::ssize(_layers) - 1;
                     }
                 }
                 std::println("DAGNet::DAGNet: layer(s): {}", _layers.size());

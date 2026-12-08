@@ -51,7 +51,7 @@ namespace hnnet::rule {
                     mean_squared_error += update_weights(state, target);
                 }
                 constexpr real_t loss_threshold{5e-3_real};
-                return mean_squared_error / std::ranges::size(_inputs) < loss_threshold;
+                return mean_squared_error / std::ranges::ssize(_inputs) < loss_threshold;
             }
             // Apply the learned weights
             void apply(std::vector<real_t> &weights) {

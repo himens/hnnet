@@ -17,10 +17,11 @@ namespace hnnet {
                 if (count < 0) {
                     throw std::invalid_argument("NNet::new_neurons: invalid count!");
                 }
-                for (auto count_index{0}; count_index < count; ++count_index) {
+                for (int_t count_index{0}; count_index < count; ++count_index) {
                     neurons.push_back(Neuron{type, Activation{activation}});
                 }
-                return std::views::iota(neurons.size() - count, neurons.size()) | std::ranges::to<std::vector<index_t>>();
+                const index_t neuron_end = std::ssize(neurons);
+                return std::views::iota(neuron_end - count, neuron_end) | std::ranges::to<std::vector<index_t>>();
             }
         // Connect neurons (cartesian product)
         void connect(IndexRange auto &&tx_indices, IndexRange auto &&rx_indices) {
