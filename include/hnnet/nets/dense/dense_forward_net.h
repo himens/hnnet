@@ -32,10 +32,18 @@ namespace hnnet::net {
                 requires (sizeof...(Layers) >= 2)
                 static NetDefinition make_definition(const Layers &...layers) {
                     Topology topology;
+                    std::vector<Activation> activations;
                     NeuronIndices indices;
-                    auto connect_layer = [&topology, &biases = indices.biases] (const auto &tx_indices, const auto &layer) {
-                        const auto bias_indices = layer.biased ? topology.new_neurons(1, activation::Identity{}) : std::vector<index_t>{};
-                        auto rx_indices = topology.new_neurons(layer.size, layer.activation);
+                    auto new_neurons = [&topology, &activations] (const int_t count, const auto &activation) {
+                        auto neuron_indices = topology.new_neurons(count);
+                        for (int_t count_index{0}; count_index < count; ++count_index) {
+                            activations.emplace_back(activation);
+                        }
+                        return neuron_indices;
+                    };
+                    auto connect_layer = [&topology, &new_neurons, &biases = indices.biases] (const auto &tx_indices, const auto &layer) {
+                        const auto bias_indices = layer.biased ? new_neurons(1, activation::Identity{}) : std::vector<index_t>{};
+                        auto rx_indices = new_neurons(layer.size, layer.activation);
                         topology.connect(tx_indices, rx_indices);
                         if (layer.biased) {
                             topology.connect(bias_indices, rx_indices);
@@ -43,11 +51,11 @@ namespace hnnet::net {
                         }
                         return rx_indices;
                     };
-                    indices.inputs = topology.new_neurons(layers...[0].size, layers...[0].activation);
+                    indices.inputs = new_neurons(layers...[0].size, layers...[0].activation);
                     [&]<size_t... LayerIndex>(std::index_sequence<LayerIndex...>) {
                         ((indices.outputs = connect_layer(LayerIndex == 0 ? indices.inputs : indices.outputs, layers...[LayerIndex + 1])), ...);
                     }(std::make_index_sequence<sizeof...(Layers) - 1>{});
-                    return {std::move(topology), std::move(indices)};
+                    return {std::move(topology), std::move(activations), std::move(indices)};
                 }
     };
 }

@@ -3,7 +3,6 @@
 #include "hnnet/backend_type.h"
 #include "hnnet/learning_rule_type.h"
 #include "hnnet/loss_type.h"
-#include "hnnet/neuron.h"
 #include "hnnet/nnet.h"
 #include "hnnet/topology.h"
 #include "hnnet/types.h"

@@ -1,6 +1,9 @@
 #pragma once
+#include <limits>
+#include <ranges>
+#include <stdexcept>
 #include <vector>
-#include "hnnet/neuron.h"
+#include "hnnet/types.h"
 
 namespace hnnet {
     struct Connection {
@@ -9,20 +12,21 @@ namespace hnnet {
     };  
     struct Topology {
         // Data members
-        std::vector<Neuron> neurons;
+        int_t neuron_count{0};
         std::vector<Connection> connections;
          // Create new neurons
-        template <ActivationType ActivationFunction>
-            std::vector<index_t> new_neurons(const int_t count, const ActivationFunction &activation) {
-                if (count < 0) {
-                    throw std::invalid_argument("NNet::new_neurons: invalid count!");
-                }
-                for (int_t count_index{0}; count_index < count; ++count_index) {
-                    neurons.push_back(Neuron{Activation{activation}});
-                }
-                const index_t neuron_end = std::ssize(neurons);
-                return std::views::iota(neuron_end - count, neuron_end) | std::ranges::to<std::vector<index_t>>();
+        std::vector<index_t> new_neurons(const int_t count) {
+            if ((count < 0) or (neuron_count < 0)) {
+                throw std::invalid_argument("Topology::new_neurons: invalid count!");
             }
+            if (count > std::numeric_limits<int_t>::max() - neuron_count) {
+                throw std::overflow_error("Topology::new_neurons: neuron count overflow!");
+            }
+            const auto neuron_end = neuron_count + count;
+            auto indices = std::views::iota(neuron_count, neuron_end) | std::ranges::to<std::vector<index_t>>();
+            neuron_count = neuron_end;
+            return indices;
+        }
         // Connect neurons (cartesian product)
         void connect(IndexRange auto &&tx_indices, IndexRange auto &&rx_indices) {
             for (const auto &tx_index : tx_indices) {

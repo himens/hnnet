@@ -1,6 +1,6 @@
 #pragma once
 #include <type_traits>
-#include "hnnet/neuron.h"
+#include "hnnet/activation.h"
 
 namespace hnnet::dense {
     template <ActivationType Activation>

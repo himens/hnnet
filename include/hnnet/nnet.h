@@ -10,6 +10,7 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include "hnnet/activation.h"
 #include "hnnet/topology.h"
 #include "hnnet/learning_rule_type.h"
 #include "hnnet/update_backend_type.h"
@@ -29,6 +30,7 @@ namespace hnnet {
             };
             struct NetDefinition {
                 Topology topology;
+                std::vector<Activation> activations;
                 NeuronIndices neuron_indices;
             };
             struct Partition {
@@ -39,7 +41,7 @@ namespace hnnet {
             class View {
                 public:
                     int_t neuron_count() const {
-                        return std::ssize(_net->_definition.topology.neurons);
+                        return _net->_definition.topology.neuron_count;
                     }
                     int_t input_neuron_count() const {
                         return std::ssize(_net->_definition.neuron_indices.inputs);
@@ -88,19 +90,19 @@ namespace hnnet {
                     }
                     void seed(const View &view, const DataType auto &input) {
                         const auto &definition = view.definition();
-                        const auto &neurons = definition.topology.neurons;
+                        const auto &activations = definition.activations;
                         if ((std::ranges::ssize(input) != view.input_neuron_count()) or
-                            (_signals.size() != neurons.size()) or 
-                            (_weighted_sums.size() != neurons.size())) {
+                            (_signals.size() != activations.size()) or
+                            (_weighted_sums.size() != activations.size())) {
                             throw std::invalid_argument("NNet::State::seed: size error!");
                         }
                         for (const auto &[input_neuron_index, input_value] : std::views::zip(definition.neuron_indices.inputs, input)) {
                             _weighted_sums[input_neuron_index] = input_value;
-                            _signals[input_neuron_index] = neurons[input_neuron_index].activate(input_value);
+                            _signals[input_neuron_index] = activations[input_neuron_index](input_value);
                         }
                         for (const auto &bias_neuron_index : definition.neuron_indices.biases) {
                             _weighted_sums[bias_neuron_index] = 1.0_real;
-                            _signals[bias_neuron_index] = neurons[bias_neuron_index].activate(1.0_real);
+                            _signals[bias_neuron_index] = activations[bias_neuron_index](1.0_real);
                         }
                     }
                 private:
@@ -110,7 +112,10 @@ namespace hnnet {
         public:
             // Constructor
             NNet(NetDefinition definition) : _definition(std::move(definition)), _weights(_definition.topology.connections.size(), 0.0_real) {
-                const auto neuron_count = std::ssize(_definition.topology.neurons);
+                const auto neuron_count = _definition.topology.neuron_count;
+                if ((neuron_count < 0) or (std::ssize(_definition.activations) != neuron_count)) {
+                    throw std::invalid_argument("NNet::NNet: activation count must match neuron count!");
+                }
                 for (const auto &[tx_index, rx_index] : _definition.topology.connections) {
                     if ((tx_index < 0) or (tx_index >= neuron_count) or (rx_index < 0) or (rx_index >= neuron_count)) {
                         throw std::out_of_range("NNet::NNet: connection index out-of-range!");
@@ -138,7 +143,7 @@ namespace hnnet {
                     }
                 }
                 _partitions = make_partitions(_definition.topology.connections);
-                std::println("NNet::NNet: neuron(s): {}, connection(s): {}, partition(s): {}", _definition.topology.neurons.size(), _definition.topology.connections.size(), _partitions.size());
+                std::println("NNet::NNet: neuron(s): {}, connection(s): {}, partition(s): {}", neuron_count, _definition.topology.connections.size(), _partitions.size());
             }
             // Destructor
             virtual ~NNet() = default;
@@ -215,20 +220,20 @@ namespace hnnet {
             }
             // Find topological ranks of a validated topology with Kahn's algorithm
             static std::optional<std::vector<index_t>> find_topological_ranks(const Topology &topology) {
-                std::vector<std::vector<index_t>> rx_indices(topology.neurons.size());
-                std::vector<int_t> visits_left(topology.neurons.size(), 0);
+                std::vector<std::vector<index_t>> rx_indices(topology.neuron_count);
+                std::vector<int_t> visits_left(topology.neuron_count, 0);
                 for (const auto &[tx_index, rx_index] : topology.connections) {
                     rx_indices[tx_index].push_back(rx_index);
                     ++visits_left[rx_index];
                 }
                 std::vector<index_t> visited_indices;
-                for (auto neuron_index{0}; neuron_index < std::ssize(topology.neurons); ++neuron_index) {
+                for (index_t neuron_index{0}; neuron_index < topology.neuron_count; ++neuron_index) {
                     if (visits_left[neuron_index] == 0) {
                         visited_indices.push_back(neuron_index);
                     }
                 }
                 int_t visited_count{0};
-                std::vector<index_t> topo_ranks(topology.neurons.size(), 0);
+                std::vector<index_t> topo_ranks(topology.neuron_count, 0);
                 while (not visited_indices.empty()) {
                     const auto visited_index = visited_indices.back();
                     visited_indices.pop_back();
@@ -239,7 +244,7 @@ namespace hnnet {
                         }
                     }
                 }
-                if (visited_count != std::ssize(topology.neurons)) {
+                if (visited_count != topology.neuron_count) {
                     return std::nullopt;
                 }
                 return topo_ranks;
